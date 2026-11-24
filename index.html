@@ -164,6 +164,10 @@
   .file-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: -4px 0 12px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 3px 4px 3px 10px; max-width: 100%; }
   .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+  .chip.prev { background: #E6F6F6; border-color: #9ED9DA; padding-right: 10px; }
+  .edit-banner { background: #FEF3C7; border-left: 5px solid #B45309; border-radius: 10px; padding: 12px 16px; margin: 0 0 16px; font-size: 14px; line-height: 1.45; }
+  .edit-banner b { color: #8A4B00; } .edit-banner .mot { display: block; margin-top: 6px; background: #fff; border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; }
+  .edit-err { background: #FEE2E2; border-left: 5px solid #B91C1C; border-radius: 10px; padding: 12px 16px; margin: 0 0 14px; font-size: 14px; }
   .chip button { border: none; background: transparent; color: var(--ink-soft); cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 6px; border-radius: 999px; }
   .chip button:hover { color: var(--critical); background: var(--critical-bg); }
 
@@ -250,6 +254,7 @@
   <div class="card" id="start-card">
     <p class="section-title">¿Necesitas solicitar recurso?</p>
     <p class="section-hint">Si vas a pedir un anticipo a Finanzas (viáticos, compras de obra) <b>antes de gastar</b>, llena primero la solicitud de recurso: te daremos un folio para usarlo después en tu comprobación.</p>
+    <div class="edit-err" id="edit-err" hidden></div>
     <div class="start-btns">
       <button type="button" class="start-btn sol" data-m="sol"><b>Sí, solicitar recurso</b><span>Pide un anticipo a Finanzas y obtén tu folio de solicitud</span></button>
       <button type="button" class="start-btn comp" data-m="comp"><b>No, comprobar gastos</b><span>Ya gastaste: sube tus facturas o tickets</span></button>
@@ -259,6 +264,7 @@
   <form id="comp-form" novalidate hidden>
   <div class="card" id="card-datos">
     <div class="mode-bar"><span id="mode-label">Comprobación de gastos</span><a href="#" id="mode-change">Cambiar</a></div>
+    <div class="edit-banner" id="edit-banner" hidden></div>
     <p class="section-title"><span class="section-num">1</span><span id="datos-title">Datos de la comprobación</span></p>
     <p class="section-hint" id="datos-hint">Quién comprueba, quién autoriza y a qué centro de costos se aplica.</p>
     <fieldset>
@@ -816,17 +822,19 @@
       c.querySelector('button').addEventListener('click', function () { it.files.splice(i, 1); renderFiles(it); });
       wrap.appendChild(c);
     });
-    it.q('.drop[data-kind="pdf"]').classList.toggle('has-file', it.files.length > 0);
+    (it.prev || []).forEach(function (a) { wrap.appendChild(el('span', { 'class': 'chip prev', title: 'Ya enviado anteriormente' }, '<span>✓ ' + esc(a.nombre) + '</span>')); });
+    it.q('.drop[data-kind="pdf"]').classList.toggle('has-file', it.files.length > 0 || !!(it.prev && it.prev.length));
     if (it.files.length) it.q('.drop[data-kind="pdf"]').classList.remove('invalid');
     updBadge(it);
   }
   function updBadge(it) {
     var b = it.q('.badge.st');
     if (it.dup) { b.className = 'badge st bad'; b.textContent = 'UUID repetido'; }
-    else if (!it.fiscal) { b.className = 'badge st'; b.textContent = it.files.length ? 'No fiscal' : 'No fiscal · sin archivo'; }
+    else if (!it.fiscal) { b.className = 'badge st'; b.textContent = (it.files.length || (it.prev && it.prev.length)) ? 'No fiscal' : 'No fiscal · sin archivo'; }
     else if (it.cfdi) { b.className = 'badge st ok'; b.textContent = 'Fiscal · CFDI leído'; }
     else if (it.pdfInfo && it.pdfInfo.uuid) { b.className = 'badge st warn'; b.textContent = 'Fiscal · falta XML'; }
     else if (it.files.length) { b.className = 'badge st warn'; b.textContent = 'Fiscal · sin XML'; }
+    else if (it.prev && it.prev.length) { b.className = 'badge st ok'; b.textContent = 'Archivos ya enviados'; }
     else { b.className = 'badge st'; b.textContent = 'Sin archivos'; }
   }
 
@@ -1205,13 +1213,13 @@
       chk(q('.f-desc'), !q('.f-desc').value.trim());
       chk(q('.f-frente'), !q('.f-frente').value.trim());
       chk(q('.f-pu'), !(num(q('.f-pu').value) > 0));
-      var noFiles = !it.xml && !it.files.length;
+      var noFiles = !it.xml && !it.files.length && !(it.prev && it.prev.length);
       it.q('.drop[data-kind="pdf"]').classList.toggle('invalid', noFiles);
       if (noFiles) { ok = false; first = first || it.row; }
       if (it.dup) { ok = false; first = first || it.row; }
       nItems++;
     });
-    if (MODO === 'comp' && items.some(function (it) { return !it.xml && !it.files.length; })) msgs.push('Cada comprobante necesita al menos un archivo (XML, PDF o foto).');
+    if (MODO === 'comp' && items.some(function (it) { return !it.xml && !it.files.length && !(it.prev && it.prev.length); })) msgs.push('Cada comprobante necesita al menos un archivo (XML, PDF o foto).');
     if (items.some(function (it) { return it.dup; })) msgs.push('Hay facturas repetidas (mismo UUID).');
     if (!ok) {
       flash(['Revisa los campos marcados en rojo.'].concat(msgs).join(' '));
@@ -1261,7 +1269,8 @@
           diasCredito: parseInt(q('.f-dias').value || '0', 10) || 0,
           fechaVencimiento: it.venc || '',
           fechaPdf: (it.pdfInfo && it.pdfInfo.fecha) || '',
-          uuid: c.uuid || (it.pdfInfo && it.pdfInfo.uuid) || '', receptorRfc: c.receptorRfc || '', cfdiTotal: c.total || 0, metodoPagoCfdi: c.metodoPago || '', formaPagoCfdi: c.formaPago || '',
+          prevIdx: it.prevIdx == null ? '' : it.prevIdx,
+          uuid: c.uuid || (it.pdfInfo && it.pdfInfo.uuid) || it.prevUuid || '', receptorRfc: c.receptorRfc || it.prevRec || '', cfdiTotal: c.total || 0, metodoPagoCfdi: c.metodoPago || '', formaPagoCfdi: c.formaPago || '',
           archivos: [it.xml].concat(it.files).filter(Boolean).map(function (f) { return { nombre: f.nombre, tipo: f.tipo, mime: f.mime, b64: (f.dataUrl || '').split(',')[1] || '' }; })
         };
       })
@@ -1296,6 +1305,64 @@
   }
   document.querySelectorAll('#start-card .start-btn').forEach(function (b) { b.addEventListener('click', function () { setModo(b.dataset.m); }); });
   $('mode-change').addEventListener('click', function (e) { e.preventDefault(); form.hidden = true; $('start-card').hidden = false; window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+  // ===== corregir y reenviar una comprobación rechazada (liga del correo) =====
+  var EDIT = null;
+  function setSel(sel, v) { if (!v) return; if (!Array.prototype.some.call(sel.options, function (o) { return o.value === v; })) sel.add(new Option(v, v)); sel.value = v; }
+  function editErr(m) { var e = $('edit-err'); e.innerHTML = m; e.hidden = false; }
+  function cargarEdicion(c) {
+    setModo('comp');
+    $('mode-change').hidden = true;
+    $('mode-label').textContent = 'Corrección de la comprobación ' + c.folio;
+    var b = $('edit-banner'); b.hidden = false;
+    b.innerHTML = '<b>Esta comprobación fue rechazada por Finanzas.</b> Corrige lo necesario y reenvíala: conserva el folio <b>' + esc(c.folio) + '</b> y los archivos que ya subiste (puedes agregar archivos nuevos).' +
+      (c.motivo ? '<span class="mot"><b>Motivo del rechazo:</b> ' + esc(c.motivo) + '</span>' : '');
+    $('f-solicitante').value = c.solicitante || ''; $('f-autoriza').value = c.autoriza || ''; $('f-contacto').value = c.contacto || ''; $('f-noprov').value = c.noProveedor || '';
+    if (c.empresa) { $('f-empresa').value = c.empresa; fillCc(); }
+    setSel($('f-cc'), c.centroCostos);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(c.fechaSolicitud || '')) { $('f-fecha-sol').value = c.fechaSolicitud; updSemana(); }
+    $('f-folio-sol').value = c.folioSolicitud || '';
+    if (c.tipoComprobacion) { var r = document.querySelector('input[name="tipo"][value="' + c.tipoComprobacion + '"]'); if (r) r.checked = true; }
+    setSel($('f-metodo'), c.metodoPago);
+    $('f-monto-sol').value = Number(c.montoSolicitado || 0).toFixed(2);
+    $('f-obs').value = String(c.observaciones || '').replace(/\nRETENCIONES A REVISAR[\s\S]*$/, '');
+    $('f-titular').value = c.titularCuenta || ''; $('f-clabe').value = c.clabe || ''; updClabe();
+    if (c.banco) setSel($('f-banco'), c.banco);
+    $('f-cuenta').value = c.cuentaBancaria || ''; $('f-tarjeta').value = c.tarjeta || ''; updToka();
+    if (c.tieneCaratula) { caratula = { prev: true, nombre: 'carátula', ready: Promise.resolve() }; $('caratula-name').textContent = '✓ Ya enviada · súbela de nuevo solo si cambió la cuenta'; $('caratula-drop').classList.add('has-file'); }
+    items.forEach(function (it) { it.row.remove(); }); items = [];
+    (c.items || []).forEach(function (p, i) {
+      var it = addItem(); if (!it) return; var q = it.q;
+      it.prevIdx = i; it.prev = p.archivos || []; it.prevUuid = p.uuid || ''; it.prevRec = p.receptorRfc || '';
+      setSel(q('.f-obra'), p.obra); setSel(q('.f-partida'), p.partida);
+      q('.f-proveedor').value = p.proveedor || ''; q('.f-rfc').value = p.rfc || ''; q('.f-folio').value = p.folioFactura || '';
+      q('.f-fecha').value = String(p.fechaFactura || '').slice(0, 10); q('.f-frente').value = p.frente || ''; q('.f-desc').value = p.descripcion || '';
+      q('.f-cant').value = p.cantidad != null && p.cantidad !== '' ? String(p.cantidad) : '1';
+      ['pu:precioUnitario', 'iva:iva', 'risr:retIsr', 'riva:retIva', 'otros:otros'].forEach(function (x) { var k = x.split(':'); var v = Number(p[k[1]] || 0); q('.f-' + k[0]).value = v ? v.toFixed(2) : ''; });
+      q('.f-presu').value = p.presupuesto ? Number(p.presupuesto).toFixed(2) : '';
+      it.fiscalManual = true; setFiscal(it, p.fiscal !== 'NO FISCAL');
+      calcLine(it); renderFiles(it); checkPresu(it);
+    });
+    if (!items.length) addItem();
+    renumber(); recalcTotals();
+    submitBtn.textContent = 'Reenviar comprobación corregida';
+    $('submit-note').textContent = 'Se actualiza el mismo folio ' + c.folio + ' y se avisa a Finanzas.';
+  }
+  (function () {
+    var sp; try { sp = new URLSearchParams(location.search); } catch (e) { return; }
+    var f = (sp.get('editar') || '').trim().toUpperCase(), t = (sp.get('t') || '').trim();
+    if (!f || !t || !APPS_SCRIPT_URL || APPS_SCRIPT_URL.indexOf('http') !== 0) return;
+    overlay.hidden = false; $('overlay-text').textContent = 'Cargando tu comprobación ' + f + '…';
+    fetch(APPS_SCRIPT_URL + '?action=editar&folio=' + encodeURIComponent(f) + '&t=' + encodeURIComponent(t)).then(function (r) { return r.json(); }).then(function (d) {
+      overlay.hidden = true;
+      if (!d || !d.ok) {
+        var m = d && d.error === 'no_rechazada' ? 'La comprobación <b>' + esc(f) + '</b> ya no está rechazada (ya se corrigió o Finanzas cambió su estatus), así que no se puede editar con esta liga.'
+          : 'La liga para corregir <b>' + esc(f) + '</b> no es válida o ya se usó. Si necesitas corregirla, pide a Finanzas que te la envíen de nuevo.';
+        editErr(m); try { history.replaceState(null, '', location.pathname); } catch (e) {} return;
+      }
+      EDIT = { folio: f, t: t }; cargarEdicion(d.comprobacion);
+    }).catch(function () { overlay.hidden = true; editErr('No se pudo cargar la comprobación ' + esc(f) + '. Revisa tu conexión y vuelve a abrir la liga del correo.'); });
+  })();
 
   async function enviarSolicitud() {
     if (caratula) await caratula.ready;
@@ -1365,9 +1432,10 @@
     try {
       await Promise.all(items.reduce(function (a, it) { return a.concat(it.files.map(function (f) { return f.ready; })); }, caratula ? [caratula.ready] : []));
       var data = collect();
+      if (EDIT) { data.accion = 'reenviar'; data.folio = EDIT.folio; data.t = EDIT.t; }
       var body = JSON.stringify(data);
       if (body.length > MAX_TOTAL_BYTES) throw new Error('Los archivos suman más de 30 MB. Reduce el tamaño de los PDF o divide la comprobación en dos.');
-      $('overlay-text').textContent = 'Enviando comprobación…';
+      $('overlay-text').textContent = EDIT ? 'Reenviando comprobación corregida…' : 'Enviando comprobación…';
       var res = await fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body });
       var out = await res.json();
       if (!out || !out.ok) {
@@ -1377,6 +1445,7 @@
         }
         throw new Error((out && out.message) || 'El servidor no pudo registrar la comprobación.');
       }
+      if (EDIT) { $('confirm-badge').textContent = 'Comprobación corregida y reenviada'; EDIT = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
       saveBankMemory();
       showConfirm(out.id, data);
       makeAndUploadPdf(out, data);
@@ -1495,6 +1564,7 @@
     $('f-fecha-sol').value = todayISO(); updSemana(); addItem(); recalcTotals();
     $('confirm-badge').textContent = 'Comprobación enviada'; $('dl-pdf').hidden = false; $('pdf-status').hidden = false; $('reset-link').textContent = 'Enviar otra comprobación'; setSolStatus(''); solCargada = null;
     $('confirm-view').hidden = true; form.hidden = true; $('start-card').hidden = false; window.scrollTo({ top: 0 });
+    $('mode-change').hidden = false; $('edit-banner').hidden = true; $('edit-err').hidden = true;
   });
   document.addEventListener('input', function (e) { if (e.target.classList && e.target.classList.contains('invalid') && String(e.target.value).trim()) e.target.classList.remove('invalid'); });
   document.addEventListener('change', function (e) { if (e.target.name === 'tipo') $('tipo-group').classList.remove('invalid-group'); if (e.target.classList && e.target.classList.contains('invalid') && e.target.value) e.target.classList.remove('invalid'); });
