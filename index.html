@@ -349,12 +349,12 @@
           <div class="field">
             <label for="f-banco">Banco</label>
             <select id="f-banco"><option value="">Se detecta con la CLABE</option></select>
-            <p class="hint" id="toka-hint" hidden>Con TOKA no se pide CLABE: captura el número de tarjeta.</p>
+            <p class="hint" id="toka-hint" hidden>Con TOKA no se pide CLABE: captura el número de tarjeta o de cuenta.</p>
           </div>
         </div>
         <div class="row3">
           <div class="field">
-            <label for="f-clabe">CLABE interbancaria <span class="opt" id="clabe-opt">(18 dígitos)</span></label>
+            <label for="f-clabe">CLABE interbancaria <span class="opt" id="clabe-opt">(o cuenta o tarjeta)</span></label>
             <input type="text" id="f-clabe" inputmode="numeric" maxlength="18" class="mono" placeholder="000000000000000000" autocomplete="off">
             <p class="hint" id="clabe-check"></p>
           </div>
@@ -541,7 +541,7 @@
     if (c.length >= 3 && BANK_CODES[c.slice(0, 3)]) selectBank(BANK_CODES[c.slice(0, 3)]);
     if (c.length === 18) {
       if (clabeValid(c)) { h.className = 'hint ok'; h.textContent = '✓ CLABE válida' + (BANK_CODES[c.slice(0, 3)] ? ' · ' + BANK_CODES[c.slice(0, 3)] : ''); $('f-clabe').classList.remove('invalid'); }
-      else { h.className = 'hint bad'; h.textContent = 'El dígito verificador no coincide: revisa la CLABE.'; }
+      else { h.className = 'hint bad'; h.textContent = 'Revisa la CLABE: el dígito verificador no coincide. Puedes continuar si estás seguro, o captura la cuenta o tarjeta.'; $('f-clabe').classList.remove('invalid'); }
     } else if (c.length) { h.textContent = c.length + ' de 18 dígitos'; }
   }
   $('f-clabe').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 18); updClabe(); });
@@ -550,8 +550,8 @@
   function esToka() { return $('f-banco').value === 'TOKA'; }
   function updToka() {
     var t = esToka(); $('toka-hint').hidden = !t;
-    $('clabe-opt').textContent = t ? '(no aplica)' : '(18 dígitos)';
-    $('tarjeta-opt').textContent = t ? '(obligatoria)' : '(opcional)';
+    $('clabe-opt').textContent = t ? '(no aplica)' : '(o cuenta o tarjeta)';
+    $('tarjeta-opt').textContent = t ? '(recomendada)' : '(opcional)';
     if (t) $('f-clabe').classList.remove('invalid');
   }
   $('f-banco').addEventListener('change', updToka);
@@ -569,7 +569,7 @@
     } catch (e) {}
   }
   function saveBankMemory() {
-    try { if (clabeValid($('f-clabe').value) || (esToka() && $('f-tarjeta').value)) localStorage.setItem(BANK_KEY, JSON.stringify({ titular: $('f-titular').value.trim(), clabe: $('f-clabe').value, banco: $('f-banco').value, cuenta: $('f-cuenta').value, tarjeta: $('f-tarjeta').value })); } catch (e) {}
+    try { if ($('f-clabe').value.length === 18 || $('f-cuenta').value || $('f-tarjeta').value) localStorage.setItem(BANK_KEY, JSON.stringify({ titular: $('f-titular').value.trim(), clabe: $('f-clabe').value, banco: $('f-banco').value, cuenta: $('f-cuenta').value, tarjeta: $('f-tarjeta').value })); } catch (e) {}
   }
   $('f-solicitante').addEventListener('change', function () { if (!$('f-titular').value.trim()) $('f-titular').value = this.value.trim().toUpperCase(); });
   function readCaratulaPdf(file) {
@@ -777,7 +777,7 @@
     $('t-diff').textContent = money(Math.abs(diff));
     $('t-letra').textContent = letras(comp);
     var nf = esNoFiscal();
-    $('clabe-hint').textContent = MODO === 'sol' ? 'Obligatorios: la cuenta a la que Finanzas te depositará el recurso y tu carátula bancaria.' : diff < 0 ? 'Obligatorios: hay ' + money(-diff) + ' a tu favor. Captura la cuenta a la que se te reembolsará y sube tu carátula bancaria.' : nf ? 'Obligatorios en reembolso no fiscal: cuenta de quien recibirá el reembolso y su carátula bancaria.' : 'Solo si hay un reembolso a tu favor.';
+    $('clabe-hint').textContent = MODO === 'sol' ? 'Obligatorios: al menos uno (CLABE, cuenta o tarjeta) donde Finanzas te depositará y tu carátula bancaria.' : diff < 0 ? 'Obligatorios: hay ' + money(-diff) + ' a tu favor. Captura al menos uno (CLABE, cuenta o tarjeta) y sube tu carátula bancaria.' : nf ? 'Obligatorios en reembolso no fiscal: al menos uno (CLABE, cuenta o tarjeta) de quien recibirá el reembolso y su carátula bancaria.' : 'Solo si hay un reembolso a tu favor.';
     var ob = MODO === 'sol' || diff < 0 || nf;
     var bb = $('bank-badge'); bb.className = ob ? 'badge warn' : 'badge'; bb.textContent = ob ? 'Obligatorio' : 'Opcional';
     return { sol: sol, comp: comp, diff: diff };
@@ -1191,11 +1191,13 @@
     if (!tipo) { ok = false; first = first || $('tipo-group'); }
     var clabe = $('f-clabe').value;
     var reembolso = bancoObligatorio();
-    if (clabe && !clabeValid(clabe)) { chk($('f-clabe'), true); msgs.push('La CLABE no es válida (18 dígitos y dígito verificador).'); }
+    var cta = $('f-cuenta').value, tj = $('f-tarjeta').value;
+    if (clabe && clabe.length !== 18) { chk($('f-clabe'), true); msgs.push('La CLABE lleva 18 dígitos.'); }
+    if (tj && !/^\d{15,19}$/.test(tj)) { chk($('f-tarjeta'), true); msgs.push('El número de tarjeta lleva 16 dígitos.'); }
     if (reembolso) {
       chk($('f-titular'), !$('f-titular').value.trim());
-      if (esToka()) { var tj = $('f-tarjeta').value; chk($('f-tarjeta'), !/^\d{15,19}$/.test(tj)); if (!/^\d{15,19}$/.test(tj)) msgs.push('Con TOKA captura el número de tarjeta (16 dígitos).'); }
-      else chk($('f-clabe'), !clabeValid(clabe));
+      var algunaCuenta = clabe.length === 18 || cta.length >= 6 || /^\d{15,19}$/.test(tj);
+      if (!algunaCuenta) { ['f-clabe', 'f-cuenta', 'f-tarjeta'].forEach(function (id) { chk($(id), true); }); msgs.push('Captura al menos uno: CLABE, cuenta bancaria o número de tarjeta.'); }
       chk($('f-banco'), !$('f-banco').value);
       if (!caratula) { $('caratula-drop').classList.add('invalid'); ok = false; first = first || $('bank-box'); msgs.push(MODO === 'sol' ? 'Sube tu carátula bancaria para el depósito.' : 'Sube tu carátula bancaria para el reembolso.'); }
     }
