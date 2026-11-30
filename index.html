@@ -368,7 +368,7 @@
           </div>
         </div>
         <div class="field" style="margin-bottom:0">
-          <label>Carátula bancaria <span class="opt">(PDF o foto del estado de cuenta donde se vea titular y CLABE)</span></label>
+          <label>Carátula bancaria <span class="opt">(opcional · PDF o foto del estado de cuenta donde se vea titular y CLABE)</span></label>
           <label class="drop" data-kind="pdf" id="caratula-drop"><input type="file" id="in-caratula" accept="application/pdf,image/*"><span class="ico">PDF</span><span class="txt"><strong>Subir carátula bancaria</strong><span id="caratula-name">Toca o arrastra el archivo</span></span></label>
         </div>
       </div>
@@ -777,7 +777,7 @@
     $('t-diff').textContent = money(Math.abs(diff));
     $('t-letra').textContent = letras(comp);
     var nf = esNoFiscal();
-    $('clabe-hint').textContent = MODO === 'sol' ? 'Obligatorios: al menos uno (CLABE, cuenta o tarjeta) donde Finanzas te depositará y tu carátula bancaria.' : diff < 0 ? 'Obligatorios: hay ' + money(-diff) + ' a tu favor. Captura al menos uno (CLABE, cuenta o tarjeta) y sube tu carátula bancaria.' : nf ? 'Obligatorios en reembolso no fiscal: al menos uno (CLABE, cuenta o tarjeta) de quien recibirá el reembolso y su carátula bancaria.' : 'Solo si hay un reembolso a tu favor.';
+    $('clabe-hint').textContent = MODO === 'sol' ? 'Obligatorios: al menos uno (CLABE, cuenta o tarjeta) donde Finanzas te depositará y, si la tienes, tu carátula bancaria.' : diff < 0 ? 'Obligatorios: hay ' + money(-diff) + ' a tu favor. Captura al menos uno (CLABE, cuenta o tarjeta). La carátula bancaria es opcional.' : nf ? 'Obligatorios en reembolso no fiscal: al menos uno (CLABE, cuenta o tarjeta) de quien recibirá el reembolso. La carátula bancaria es opcional.' : 'Solo si hay un reembolso a tu favor.';
     var ob = MODO === 'sol' || diff < 0 || nf;
     var bb = $('bank-badge'); bb.className = ob ? 'badge warn' : 'badge'; bb.textContent = ob ? 'Obligatorio' : 'Opcional';
     return { sol: sol, comp: comp, diff: diff };
@@ -1199,7 +1199,6 @@
       var algunaCuenta = clabe.length === 18 || cta.length >= 6 || /^\d{15,19}$/.test(tj);
       if (!algunaCuenta) { ['f-clabe', 'f-cuenta', 'f-tarjeta'].forEach(function (id) { chk($(id), true); }); msgs.push('Captura al menos uno: CLABE, cuenta bancaria o número de tarjeta.'); }
       chk($('f-banco'), !$('f-banco').value);
-      if (!caratula) { $('caratula-drop').classList.add('invalid'); ok = false; first = first || $('bank-box'); msgs.push(MODO === 'sol' ? 'Sube tu carátula bancaria para el depósito.' : 'Sube tu carátula bancaria para el reembolso.'); }
     }
     if (MODO === 'sol') {
       chk($('f-monto-sol'), !(num($('f-monto-sol').value) > 0));
