@@ -438,9 +438,9 @@
     <div class="modal-actions">
       <div>
         <button class="secondary" id="d-print">Imprimir formato FO-GF-01</button>
-        <a class="secondary" id="d-pdf" href="#" target="_blank" rel="noopener">Formato PDF ↗</a>
-        <a class="secondary" id="d-caratula" href="#" target="_blank" rel="noopener">Carátula bancaria ↗</a>
-        <a class="secondary" id="d-folder" href="#" target="_blank" rel="noopener">Carpeta de comprobantes ↗</a>
+        <button type="button" class="secondary" id="d-pdf">⬇ Formato PDF</button>
+        <button type="button" class="secondary" id="d-caratula">⬇ Carátula bancaria</button>
+        <button type="button" class="secondary" id="d-folder">⬇ Todos los archivos (ZIP)</button>
       </div>
       <div>
         <button class="secondary danger" id="d-del">Eliminar</button>
@@ -657,7 +657,7 @@
           '<div><b>Motivo</b>' + esc(r.motivo) + '</div><div><b>Tipo</b>' + esc(r.tipoComprobacion) + ' · <b>Pago</b>' + esc(r.metodoPago) + '</div>' +
           '<div><b>Depositar a</b>' + esc(r.titularCuenta) + ' · ' + esc(r.banco) + ' · <span class="mono">' + esc(r.clabe) + '</span>' + (r.cuentaBancaria ? ' · Cta ' + esc(r.cuentaBancaria) : '') + (r.tarjeta ? ' · Tarjeta <span class="mono">' + esc(r.tarjeta) + '</span>' : '') + '</div>' +
           '<div><b>Correo</b>' + esc(r.contacto) + '</div>' +
-          '<div class="sol-links">' + (r.caratulaUrl ? '<a class="secondary" href="' + esc(r.caratulaUrl) + '" target="_blank" rel="noopener">Carátula ↗</a>' : '') + (r.carpetaUrl ? '<a class="secondary" href="' + esc(r.carpetaUrl) + '" target="_blank" rel="noopener">Carpeta ↗</a>' : '') + (r.carpetaUrl ? '<button type="button" class="secondary s-zip">⬇ Descargar archivos (ZIP)</button>' : '') + '</div>' +
+          '<div class="sol-links">' + (driveId(r.caratulaUrl) ? '<button type="button" class="secondary s-car">⬇ Carátula</button>' : '') + (r.carpetaUrl ? '<button type="button" class="secondary s-zip">⬇ Descargar archivos (ZIP)</button>' : '') + '</div>' +
         '</div><div>' +
           '<label class="sol-kv"><b>Comentarios de Finanzas</b> <span style="color:var(--ink-soft);font-size:11.5px">(se envían al colaborador)</span></label>' +
           '<textarea class="s-com" placeholder="Ej. Falta autorización del jefe de obra">' + esc(r.comentariosAdmin || '') + '</textarea>' +
@@ -667,6 +667,7 @@
           '</div><div class="sol-warn" hidden></div>' +
         '</div></div>';
       var sz = c.querySelector('.s-zip'); if (sz) sz.addEventListener('click', function () { descargar(r.folio, 'zip', sz); });
+      var sc = c.querySelector('.s-car'); if (sc) sc.addEventListener('click', function () { descargar(r.folio, driveId(r.caratulaUrl), sc); });
       c.querySelectorAll('.act').forEach(function (b) {
         b.disabled = r.estado === b.dataset.e;
         b.addEventListener('click', function () { decidirSol(r, b.dataset.e, c); });
@@ -729,8 +730,9 @@
     var rs = $('pm-regimen'); if (v.regimen && !Array.prototype.some.call(rs.options, function (o) { return o.value === v.regimen; })) rs.add(new Option(v.regimen, v.regimen)); rs.value = v.regimen || '';
     $('pm-read').hidden = true; pmDropReset('pm-drop', 'Toca o arrastra el XML o PDF');
     pmDropReset('pm-car', x ? 'Opcional · súbela si cambió la cuenta' : 'Opcional'); pmDropReset('pm-csf', 'Opcional');
-    var L = []; if (v.caratula) L.push('<a href="' + esc(v.caratula) + '" target="_blank" rel="noopener">Carátula actual ↗</a>'); if (v.constancia) L.push('<a href="' + esc(v.constancia) + '" target="_blank" rel="noopener">Constancia actual ↗</a>');
+    var L = []; if (driveId(v.caratula)) L.push('<a href="#" class="pdl" data-id="' + esc(driveId(v.caratula)) + '">⬇ Carátula actual</a>'); if (driveId(v.constancia)) L.push('<a href="#" class="pdl" data-id="' + esc(driveId(v.constancia)) + '">⬇ Constancia actual</a>');
     $('pm-links').innerHTML = L.join(''); $('pm-links').hidden = !L.length;
+    $('pm-links').querySelectorAll('a.pdl').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); descargar('PROV', a.dataset.id, a); }); });
     pmRfc(); pmClabe(true);
     $('prov-modal').hidden = false; $('pm-nombre').focus();
   }
@@ -1045,9 +1047,10 @@
         '<div class="amts"><div class="amt"><div class="l">Solicitado</div><div class="n">' + money(r.montoSolicitado) + '</div></div>' +
         '<div class="amt"><div class="l">Comprobado · ' + (r.items || []).length + ' comp.</div><div class="n">' + money(r.montoComprobado) + '</div></div>' +
         '<div class="amt" data-tone="' + di.t + '"><div class="l">' + di.l + '</div><div class="n">' + money(Math.abs(num(r.diferencia))) + '</div></div></div>' +
-        '<div class="cmp-foot"><div class="cmp-foot-l">' + estadoSelect(r) + (r.carpetaUrl ? '<a class="secondary" href="' + esc(r.carpetaUrl) + '" target="_blank" rel="noopener">Carpeta ↗</a>' : '') + '</div><span class="time">' + esc(fdatetime(r.receivedAt)) + '</span></div>';
+        '<div class="cmp-foot"><div class="cmp-foot-l">' + estadoSelect(r) + (r.carpetaUrl ? '<button type="button" class="secondary c-zip">⬇ Archivos (ZIP)</button>' : '') + '</div><span class="time">' + esc(fdatetime(r.receivedAt)) + '</span></div>';
       var sel = card.querySelector('select.estado');
       sel.addEventListener('change', function () { if (sel.value === 'rechazada' && !String(r.comentariosAdmin || '').trim()) { sel.value = r.estado; openDetail(r.folio); $('d-warn').textContent = 'Para rechazar, primero escribe el motivo aquí: se le envía al colaborador por correo.'; $('d-warn').hidden = false; $('d-coment').focus(); return; } setEstado(r, sel.value); });
+      var cz = card.querySelector('.c-zip'); if (cz) cz.addEventListener('click', function () { descargar(r.folio, 'zip', cz); });
       card.addEventListener('click', function (ev) { if (ev.target.closest('select,button,a')) return; openDetail(r.folio); });
       L.appendChild(card);
     });
@@ -1111,16 +1114,17 @@
           '<td><span class="tag ' + (i.fiscal === 'NO FISCAL' ? '' : 'ok') + '">' + (i.fiscal === 'NO FISCAL' ? 'No fiscal' : 'Fiscal') + '</span><div class="s">' + (i.diasCredito ? i.diasCredito + ' días · vence ' + esc(fdate(ymd(i.fechaVencimiento) + 'T12:00:00')) : 'Contado') + '</div></td>' +
           '<td>' + esc(i.descripcion) + (i.cantidad && i.cantidad !== 1 ? '<div class="s">' + i.cantidad + ' × ' + money(i.precioUnitario) + '</div>' : '') + w.map(function (x) { return '<div class="warnline">⚠ ' + esc(x) + '</div>'; }).join('') + '</td>' +
           '<td class="r">' + money(i.subtotal) + '</td><td class="r">' + money(i.iva) + '</td><td class="r">' + money(i.retIsr) + '</td><td class="r">' + money(i.retIva) + '</td><td class="r">' + money(i.otros) + '</td><td class="r"><b>' + money(i.total) + '</b></td>' +
-          '<td><div class="files">' + (i.archivos || []).map(function (a) { return '<a data-t="' + esc(a.tipo) + '" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="' + esc(a.nombre) + '">' + esc(String(a.tipo).toUpperCase()) + '</a>'; }).join('') + '</div></td></tr>';
+          '<td><div class="files">' + (i.archivos || []).map(function (a) { var id = a.id || driveId(a.url); return id ? '<a class="dl" data-t="' + esc(a.tipo) + '" data-id="' + esc(id) + '" href="#" title="Descargar ' + esc(a.nombre) + '">⬇ ' + esc(String(a.tipo || 'archivo').toUpperCase()) + '</a>' : ''; }).join('') + '</div></td></tr>';
       }).join('') + '</tbody><tfoot><tr><td colspan="6">Total</td><td class="r">' + money(tot.sub) + '</td><td class="r">' + money(tot.iva) + '</td><td class="r">' + money(tot.risr) + '</td><td class="r">' + money(tot.riva) + '</td><td class="r">' + money(tot.otros) + '</td><td class="r">' + money(tot.total) + '</td><td></td></tr></tfoot>';
     $('d-letra').textContent = letras(r.montoComprobado);
     $('d-estado').value = r.estado; $('d-estado').dataset.v = r.estado;
     $('d-coment').value = r.comentariosAdmin || '';
     $('d-warn').hidden = true;
     $('d-saved').hidden = true;
-    $('d-folder').href = r.carpetaUrl || '#'; $('d-folder').hidden = !r.carpetaUrl;
-    $('d-pdf').href = r.pdfUrl || '#'; $('d-pdf').hidden = !r.pdfUrl;
-    $('d-caratula').href = r.caratulaUrl || '#'; $('d-caratula').hidden = !r.caratulaUrl;
+    $('d-folder').hidden = !r.carpetaUrl; $('d-folder').onclick = function () { descargar(r.folio, 'zip', this); };
+    $('d-pdf').hidden = !driveId(r.pdfUrl); $('d-pdf').onclick = function () { descargar(r.folio, driveId(r.pdfUrl), this); };
+    $('d-caratula').hidden = !driveId(r.caratulaUrl); $('d-caratula').onclick = function () { descargar(r.folio, driveId(r.caratulaUrl), this); };
+    $('d-table').querySelectorAll('a.dl').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); descargar(r.folio, a.dataset.id, a); }); });
     cargarDocs(r.folio);
     $('d-del').textContent = 'Eliminar'; $('d-del').dataset.armed = '';
     $('detail').hidden = false;
@@ -1136,6 +1140,7 @@
     return 'Archivo';
   }
   function kb(b) { b = Number(b) || 0; return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+  function driveId(u) { var m = String(u || '').match(/\/d\/([-\w]{20,})/) || String(u || '').match(/[?&]id=([-\w]{20,})/); return m ? m[1] : ''; }
   function descargar(folio, doc, btn) {
     var prev = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = doc === 'zip' ? 'Preparando ZIP…' : 'Descargando…'; }
