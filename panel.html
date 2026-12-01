@@ -123,10 +123,20 @@
   #view-cc select { font: inherit; font-size: 13.5px; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; }
   .prov-more { font-size: 12.5px; color: var(--ink-soft); margin-top: 8px; }
   @media (max-width: 640px) { .prov-form { grid-template-columns: 1fr; } .prov-table .no { display: none; } }
+  .visor-bd { position: fixed; inset: 0; background: rgba(15, 23, 42, .72); z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 18px; }
+  .visor-bd[hidden] { display: none; }
+  .visor { background: var(--surface); border-radius: 12px; width: min(1100px, 100%); height: min(92vh, 1000px); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .visor-h { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .visor-h b { flex: 1; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .visor-c { flex: 1; background: #525659; display: flex; align-items: center; justify-content: center; overflow: auto; }
+  .visor-c iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+  .visor-c img { max-width: 100%; max-height: 100%; }
+  .visor-c pre { margin: 0; width: 100%; height: 100%; overflow: auto; background: #fff; padding: 14px; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+  .visor-c .msg { color: #fff; font-size: 14px; }
   .docs-box { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 14px 0; }
   .docs-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; font-size: 13.5px; }
   .docs-list { display: grid; gap: 6px; font-size: 13px; }
-  .doc-row { display: grid; grid-template-columns: 150px 1fr auto auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; background: var(--paper); }
+  .doc-row { display: grid; grid-template-columns: 150px 1fr auto auto auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; background: var(--paper); }
   .doc-row .dt { font-weight: 700; font-size: 11.5px; text-transform: uppercase; letter-spacing: .3px; color: var(--navy-deep); }
   .doc-row .dn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
   .doc-row .ds { font-size: 11.5px; color: var(--ink-soft); }
@@ -373,6 +383,7 @@
 </main>
 </div>
 
+<div class="visor-bd" id="visor" hidden><div class="visor" role="dialog" aria-modal="true" aria-labelledby="visor-t"><div class="visor-h"><b id="visor-t">Archivo</b><button type="button" class="secondary" id="visor-dl">⬇ Descargar</button><button type="button" class="secondary" id="visor-x">Cerrar ✕</button></div><div class="visor-c" id="visor-c"></div></div></div>
 <div class="modal-backdrop" id="prov-modal" hidden>
   <div class="modal pm" role="dialog" aria-modal="true" aria-labelledby="pm-title" style="max-width:860px">
     <div class="modal-head"><div><h2 id="pm-title">ALTA DE PROVEEDOR</h2><div class="sub" id="pm-sub"></div></div><button type="button" class="secondary" id="pm-close">Cerrar ✕</button></div>
@@ -438,7 +449,9 @@
     <div class="modal-actions">
       <div>
         <button class="secondary" id="d-print">Imprimir formato FO-GF-01</button>
+        <button type="button" class="secondary" id="d-pdf-v">👁 Ver PDF</button>
         <button type="button" class="secondary" id="d-pdf">⬇ Formato PDF</button>
+        <button type="button" class="secondary" id="d-caratula-v">👁 Ver carátula</button>
         <button type="button" class="secondary" id="d-caratula">⬇ Carátula bancaria</button>
         <button type="button" class="secondary" id="d-folder">⬇ Todos los archivos (ZIP)</button>
       </div>
@@ -657,7 +670,7 @@
           '<div><b>Motivo</b>' + esc(r.motivo) + '</div><div><b>Tipo</b>' + esc(r.tipoComprobacion) + ' · <b>Pago</b>' + esc(r.metodoPago) + '</div>' +
           '<div><b>Depositar a</b>' + esc(r.titularCuenta) + ' · ' + esc(r.banco) + ' · <span class="mono">' + esc(r.clabe) + '</span>' + (r.cuentaBancaria ? ' · Cta ' + esc(r.cuentaBancaria) : '') + (r.tarjeta ? ' · Tarjeta <span class="mono">' + esc(r.tarjeta) + '</span>' : '') + '</div>' +
           '<div><b>Correo</b>' + esc(r.contacto) + '</div>' +
-          '<div class="sol-links">' + (driveId(r.caratulaUrl) ? '<button type="button" class="secondary s-car">⬇ Carátula</button>' : '') + (r.carpetaUrl ? '<button type="button" class="secondary s-zip">⬇ Descargar archivos (ZIP)</button>' : '') + '</div>' +
+          '<div class="sol-links">' + (driveId(r.caratulaUrl) ? '<button type="button" class="secondary s-carv">👁 Ver carátula</button><button type="button" class="secondary s-car">⬇ Carátula</button>' : '') + (r.carpetaUrl ? '<button type="button" class="secondary s-zip">⬇ Descargar archivos (ZIP)</button>' : '') + '</div>' +
         '</div><div>' +
           '<label class="sol-kv"><b>Comentarios de Finanzas</b> <span style="color:var(--ink-soft);font-size:11.5px">(se envían al colaborador)</span></label>' +
           '<textarea class="s-com" placeholder="Ej. Falta autorización del jefe de obra">' + esc(r.comentariosAdmin || '') + '</textarea>' +
@@ -668,6 +681,7 @@
         '</div></div>';
       var sz = c.querySelector('.s-zip'); if (sz) sz.addEventListener('click', function () { descargar(r.folio, 'zip', sz); });
       var sc = c.querySelector('.s-car'); if (sc) sc.addEventListener('click', function () { descargar(r.folio, driveId(r.caratulaUrl), sc); });
+      var scv = c.querySelector('.s-carv'); if (scv) scv.addEventListener('click', function () { ver(r.folio, driveId(r.caratulaUrl), scv); });
       c.querySelectorAll('.act').forEach(function (b) {
         b.disabled = r.estado === b.dataset.e;
         b.addEventListener('click', function () { decidirSol(r, b.dataset.e, c); });
@@ -730,9 +744,10 @@
     var rs = $('pm-regimen'); if (v.regimen && !Array.prototype.some.call(rs.options, function (o) { return o.value === v.regimen; })) rs.add(new Option(v.regimen, v.regimen)); rs.value = v.regimen || '';
     $('pm-read').hidden = true; pmDropReset('pm-drop', 'Toca o arrastra el XML o PDF');
     pmDropReset('pm-car', x ? 'Opcional · súbela si cambió la cuenta' : 'Opcional'); pmDropReset('pm-csf', 'Opcional');
-    var L = []; if (driveId(v.caratula)) L.push('<a href="#" class="pdl" data-id="' + esc(driveId(v.caratula)) + '">⬇ Carátula actual</a>'); if (driveId(v.constancia)) L.push('<a href="#" class="pdl" data-id="' + esc(driveId(v.constancia)) + '">⬇ Constancia actual</a>');
+    var L = []; if (driveId(v.caratula)) L.push('<a href="#" class="pvr" data-id="' + esc(driveId(v.caratula)) + '">👁 Ver carátula</a><a href="#" class="pdl" data-id="' + esc(driveId(v.caratula)) + '">⬇ Carátula actual</a>'); if (driveId(v.constancia)) L.push('<a href="#" class="pvr" data-id="' + esc(driveId(v.constancia)) + '">👁 Ver constancia</a><a href="#" class="pdl" data-id="' + esc(driveId(v.constancia)) + '">⬇ Constancia actual</a>');
     $('pm-links').innerHTML = L.join(''); $('pm-links').hidden = !L.length;
     $('pm-links').querySelectorAll('a.pdl').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); descargar('PROV', a.dataset.id, a); }); });
+    $('pm-links').querySelectorAll('a.pvr').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); ver('PROV', a.dataset.id, a); }); });
     pmRfc(); pmClabe(true);
     $('prov-modal').hidden = false; $('pm-nombre').focus();
   }
@@ -1114,7 +1129,7 @@
           '<td><span class="tag ' + (i.fiscal === 'NO FISCAL' ? '' : 'ok') + '">' + (i.fiscal === 'NO FISCAL' ? 'No fiscal' : 'Fiscal') + '</span><div class="s">' + (i.diasCredito ? i.diasCredito + ' días · vence ' + esc(fdate(ymd(i.fechaVencimiento) + 'T12:00:00')) : 'Contado') + '</div></td>' +
           '<td>' + esc(i.descripcion) + (i.cantidad && i.cantidad !== 1 ? '<div class="s">' + i.cantidad + ' × ' + money(i.precioUnitario) + '</div>' : '') + w.map(function (x) { return '<div class="warnline">⚠ ' + esc(x) + '</div>'; }).join('') + '</td>' +
           '<td class="r">' + money(i.subtotal) + '</td><td class="r">' + money(i.iva) + '</td><td class="r">' + money(i.retIsr) + '</td><td class="r">' + money(i.retIva) + '</td><td class="r">' + money(i.otros) + '</td><td class="r"><b>' + money(i.total) + '</b></td>' +
-          '<td><div class="files">' + (i.archivos || []).map(function (a) { var id = a.id || driveId(a.url); return id ? '<a class="dl" data-t="' + esc(a.tipo) + '" data-id="' + esc(id) + '" href="#" title="Descargar ' + esc(a.nombre) + '">⬇ ' + esc(String(a.tipo || 'archivo').toUpperCase()) + '</a>' : ''; }).join('') + '</div></td></tr>';
+          '<td><div class="files">' + (i.archivos || []).map(function (a) { var id = a.id || driveId(a.url); return id ? '<a class="vr" data-t="' + esc(a.tipo) + '" data-id="' + esc(id) + '" href="#" title="Ver ' + esc(a.nombre) + '">👁 ' + esc(String(a.tipo || 'archivo').toUpperCase()) + '</a><a class="dl" data-t="' + esc(a.tipo) + '" data-id="' + esc(id) + '" href="#" title="Descargar ' + esc(a.nombre) + '">⬇</a>' : ''; }).join('') + '</div></td></tr>';
       }).join('') + '</tbody><tfoot><tr><td colspan="6">Total</td><td class="r">' + money(tot.sub) + '</td><td class="r">' + money(tot.iva) + '</td><td class="r">' + money(tot.risr) + '</td><td class="r">' + money(tot.riva) + '</td><td class="r">' + money(tot.otros) + '</td><td class="r">' + money(tot.total) + '</td><td></td></tr></tfoot>';
     $('d-letra').textContent = letras(r.montoComprobado);
     $('d-estado').value = r.estado; $('d-estado').dataset.v = r.estado;
@@ -1124,6 +1139,9 @@
     $('d-folder').hidden = !r.carpetaUrl; $('d-folder').onclick = function () { descargar(r.folio, 'zip', this); };
     $('d-pdf').hidden = !driveId(r.pdfUrl); $('d-pdf').onclick = function () { descargar(r.folio, driveId(r.pdfUrl), this); };
     $('d-caratula').hidden = !driveId(r.caratulaUrl); $('d-caratula').onclick = function () { descargar(r.folio, driveId(r.caratulaUrl), this); };
+    $('d-pdf-v').hidden = !driveId(r.pdfUrl); $('d-pdf-v').onclick = function () { ver(r.folio, driveId(r.pdfUrl), this); };
+    $('d-caratula-v').hidden = !driveId(r.caratulaUrl); $('d-caratula-v').onclick = function () { ver(r.folio, driveId(r.caratulaUrl), this); };
+    $('d-table').querySelectorAll('a.vr').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); ver(r.folio, a.dataset.id, a); }); });
     $('d-table').querySelectorAll('a.dl').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); descargar(r.folio, a.dataset.id, a); }); });
     cargarDocs(r.folio);
     $('d-del').textContent = 'Eliminar'; $('d-del').dataset.armed = '';
@@ -1153,6 +1171,30 @@
     }).catch(function (e) { setConn('err', 'No se pudo descargar: ' + (e && e.message || e)); })
       .then(function () { if (btn) { btn.disabled = false; btn.textContent = prev; } });
   }
+  // ===== visor: ver el archivo sin descargarlo =====
+  var visorUrl = null, visorArgs = null;
+  function cerrarVisor() { $('visor').hidden = true; $('visor-c').innerHTML = ''; if (visorUrl) { URL.revokeObjectURL(visorUrl); visorUrl = null; } }
+  $('visor-x').addEventListener('click', cerrarVisor);
+  $('visor').addEventListener('click', function (e) { if (e.target === this) cerrarVisor(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('visor').hidden) { e.stopImmediatePropagation(); cerrarVisor(); } }, true);
+  $('visor-dl').addEventListener('click', function () { if (visorArgs) descargar(visorArgs[0], visorArgs[1], this); });
+  function ver(folio, doc, btn) {
+    var prev = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Abriendo…'; }
+    visorArgs = [folio, doc]; $('visor-t').textContent = 'Cargando…'; $('visor-c').innerHTML = '<span class="msg">Cargando archivo…</span>'; $('visor').hidden = false;
+    return api({ action: 'descargar', id: folio, doc: doc }).then(function (d) {
+      if (!d || !d.ok) throw new Error((d && d.error) || 'sin respuesta');
+      var bin = atob(d.data), bytes = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var mime = d.mime || 'application/octet-stream', C = $('visor-c'); $('visor-t').textContent = d.nombre || 'Archivo';
+      if (visorUrl) { URL.revokeObjectURL(visorUrl); visorUrl = null; }
+      if (/xml|text/.test(mime) || /\.xml$/i.test(d.nombre || '')) { var pre = document.createElement('pre'); pre.textContent = new TextDecoder('utf-8').decode(bytes); C.innerHTML = ''; C.appendChild(pre); return; }
+      visorUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      if (/^image\//.test(mime)) C.innerHTML = '<img alt="" src="' + visorUrl + '">';
+      else if (/pdf/.test(mime)) C.innerHTML = '<iframe title="Vista previa" src="' + visorUrl + '"></iframe>';
+      else C.innerHTML = '<span class="msg">Este tipo de archivo no se puede ver aquí; usa ⬇ Descargar.</span>';
+    }).catch(function (e) { $('visor-c').innerHTML = '<span class="msg">No se pudo abrir el archivo: ' + esc(e && e.message || e) + '</span>'; })
+      .then(function () { if (btn) { btn.disabled = false; btn.textContent = prev; } });
+  }
   var docsFolio = null;
   function cargarDocs(folio) {
     docsFolio = folio; var L = $('d-docs'); L.innerHTML = '<span class="ds">Cargando archivos…</span>'; $('d-zip').hidden = true;
@@ -1162,8 +1204,9 @@
       $('d-docs-t').textContent = 'Archivos de la comprobación (' + items.length + ')';
       if (!items.length) { L.innerHTML = '<span class="ds">' + (d && d.ok ? 'Esta comprobación no tiene archivos.' : 'No se pudo leer la carpeta.') + '</span>'; return; }
       $('d-zip').hidden = items.length < 2;
-      L.innerHTML = items.map(function (x, i) { return '<div class="doc-row"><span class="dt">' + esc(docTipo(x.nombre, x.mime)) + '</span><span class="dn" title="' + esc(x.nombre) + '">' + esc(x.nombre) + '</span><span class="ds">' + kb(x.size) + '</span><button type="button" class="secondary doc-dl" data-i="' + i + '">⬇ Descargar</button></div>'; }).join('');
+      L.innerHTML = items.map(function (x, i) { return '<div class="doc-row"><span class="dt">' + esc(docTipo(x.nombre, x.mime)) + '</span><span class="dn" title="' + esc(x.nombre) + '">' + esc(x.nombre) + '</span><span class="ds">' + kb(x.size) + '</span><button type="button" class="secondary doc-vr" data-i="' + i + '">👁 Ver</button><button type="button" class="secondary doc-dl" data-i="' + i + '">⬇ Descargar</button></div>'; }).join('');
       L.querySelectorAll('.doc-dl').forEach(function (b) { b.addEventListener('click', function () { descargar(folio, items[+b.dataset.i].id, b); }); });
+      L.querySelectorAll('.doc-vr').forEach(function (b) { b.addEventListener('click', function () { ver(folio, items[+b.dataset.i].id, b); }); });
     }).catch(function () { if (docsFolio === folio) L.innerHTML = '<span class="ds">No se pudo leer la carpeta.</span>'; });
   }
   $('d-zip').addEventListener('click', function () { if (docsFolio) descargar(docsFolio, 'zip', this); });
