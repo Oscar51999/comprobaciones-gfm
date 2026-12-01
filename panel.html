@@ -116,6 +116,14 @@
   .pm .err { color: #B42318; font-size: 13px; margin: 6px 0 0; }
   .pm .links { font-size: 12.5px; margin: -4px 0 12px; } .pm .links a { color: var(--navy); margin-right: 14px; }
   @media (max-width: 640px) { .pm .g2, .pm .g3 { grid-template-columns: 1fr; } }
+  .ccb { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 0 0 14px; background: var(--surface); }
+  .ccb-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13.5px; }
+  .ccb-head .ds { max-width: 620px; }
+  .ccb-btns { display: flex; gap: 8px; }
+  .ccb-up { cursor: pointer; display: inline-flex; align-items: center; background: var(--turquoise-deep); color: #fff; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 13.5px; }
+  .ccb .pf-msg.err { color: #B42318; font-size: 13px; margin: 6px 0 0; }
+  .ccb .ok-t { color: var(--turquoise-deep); font-weight: 600; } .ccb .bad-t { color: #B42318; font-weight: 600; }
+  .cc-oc { display: inline-block; font-size: 11px; font-weight: 700; color: #8A4B00; border: 1px solid #E8B562; border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
   .cc-form { grid-template-columns: 1.4fr 110px 2fr auto; }
   .cc-base { color: var(--ink-soft); font-size: 12px; }
   .cc-new { display: inline-block; font-size: 11px; font-weight: 700; color: var(--turquoise-deep); border: 1px solid var(--turquoise); border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
@@ -327,6 +335,22 @@
       <div class="pf-acts"><button type="submit" class="primary" id="cc-save">Guardar</button><button type="button" class="secondary" id="cc-cancel">Cancelar</button></div>
       <div class="pf-msg" id="cc-msg"></div>
     </form>
+    <div class="ccb">
+      <div class="ccb-head">
+        <div><strong>Carga masiva con Excel</strong><p class="ds" style="margin:2px 0 0">Descarga el layout, llena una fila por centro de costos (empresa, clave y nombre) y súbelo. Antes de guardar te muestro qué filas están bien y cuáles tienen error.</p></div>
+        <div class="ccb-btns">
+          <button type="button" class="secondary" id="ccb-layout">⬇ Descargar layout</button>
+          <label class="primary ccb-up" id="ccb-up-lbl" for="ccb-file">⬆ Subir Excel</label>
+          <input type="file" id="ccb-file" accept=".xlsx,.xls,.csv" hidden>
+        </div>
+      </div>
+      <p class="pf-msg err" id="ccb-err"></p>
+      <div id="ccb-prev" hidden>
+        <p class="ds" id="ccb-sum" style="margin:10px 0 6px"></p>
+        <div style="max-height:300px;overflow-y:auto"><table class="prov-table"><thead><tr><th>Fila</th><th>Empresa</th><th>Centro de costos</th><th>Estado</th></tr></thead><tbody id="ccb-list"></tbody></table></div>
+        <div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="primary" id="ccb-go">Cargar CC</button><button type="button" class="secondary" id="ccb-cancel">Cancelar</button></div>
+      </div>
+    </div>
     <div id="cc-list"></div>
   </div>
   <div id="view-prov" hidden>
@@ -836,7 +860,10 @@
   $('pm-close').addEventListener('click', closeProv);
   $('prov-modal').addEventListener('click', function (e) { if (e.target === this) closeProv(); });
   // ===== centros de costo =====
-  var CC_BASE = null, CC_EXTRA = {};
+  var CC_BASE = null, CC_EXTRA = {}, CC_OC = {};
+  var OC_API = 'https://script.google.com/macros/s/AKfycbwZBvtbE9fwV-K5e-_vNSZETv1OfOUlzj5irMwm0mjRgyW-XOZLv3ia27uew-uCptkOVA/exec';
+  function ccClave(c) { return String(c).split(' - ')[0].trim().toUpperCase(); }
+  function ccTodos(emp) { return (CC_BASE[emp] || []).concat(CC_EXTRA[emp] || [], CC_OC[emp] || []); }
   function ccSort(a, b) { return a.localeCompare(b, 'es', { numeric: true }); }
   function loadCc() {
     if (!CC_BASE) $('cc-list').innerHTML = '<div class="ds">Cargando centros de costo…</div>';
@@ -846,26 +873,28 @@
       var emps = Object.keys(CC_BASE), o = emps.map(function (e) { return '<option>' + esc(e) + '</option>'; }).join('');
       $('cc-emp').insertAdjacentHTML('beforeend', o); $('cc-f-emp').innerHTML = '<option value="" disabled selected>Selecciona la empresa</option>' + o;
     });
-    return base.then(function () { return api({ action: 'ccExtra' }); }).then(function (d) {
+    var oc = fetch(OC_API + '?action=ccExtra').then(function (r) { return r.json(); }).then(function (d) { CC_OC = (d && d.ok && d.items) || {}; }).catch(function () { CC_OC = {}; });
+    return Promise.all([base, oc]).then(function () { return api({ action: 'ccExtra' }); }).then(function (d) {
       if (!d || !d.ok) throw 0; CC_EXTRA = d.items || {}; renderCc();
     }).catch(function () { $('cc-list').innerHTML = '<div class="ds">No se pudieron cargar los centros de costo.</div>'; });
   }
   function renderCc() {
     if (!CC_BASE) return;
     var emp = $('cc-emp').value, q = provKey($('cc-q').value.trim()), rows = [];
-    Object.keys(CC_BASE).concat(Object.keys(CC_EXTRA).filter(function (e) { return !CC_BASE[e]; })).forEach(function (e) {
+    Object.keys(CC_BASE).concat(Object.keys(CC_EXTRA).concat(Object.keys(CC_OC)).filter(function (e, i, a) { return !CC_BASE[e] && a.indexOf(e) === i; })).forEach(function (e) {
       if (emp && e !== emp) return;
       (CC_BASE[e] || []).forEach(function (c) { rows.push({ e: e, cc: c, nuevo: false }); });
-      (CC_EXTRA[e] || []).forEach(function (c) { if ((CC_BASE[e] || []).indexOf(c) < 0) rows.push({ e: e, cc: c, nuevo: true }); });
+      (CC_EXTRA[e] || []).forEach(function (c) { if (!(CC_BASE[e] || []).some(function (b) { return ccClave(b) === ccClave(c); })) rows.push({ e: e, cc: c, nuevo: true }); });
+      (CC_OC[e] || []).forEach(function (c) { if (!(CC_BASE[e] || []).concat(CC_EXTRA[e] || []).some(function (b) { return ccClave(b) === ccClave(c); })) rows.push({ e: e, cc: c, oc: true }); });
     });
     var f = q ? rows.filter(function (x) { return provKey(x.cc + ' ' + x.e).indexOf(q) >= 0; }) : rows;
     f.sort(function (a, b) { return a.e === b.e ? ccSort(a.cc, b.cc) : ccSort(a.e, b.e); });
-    var nNew = rows.filter(function (x) { return x.nuevo; }).length;
-    $('cc-count').textContent = f.length + ' CC' + (nNew ? ' · ' + nNew + ' agregados desde el panel' : '');
+    var nNew = rows.filter(function (x) { return x.nuevo; }).length, nOc = rows.filter(function (x) { return x.oc; }).length;
+    $('cc-count').textContent = f.length + ' CC' + (nNew ? ' · ' + nNew + ' agregados aquí' : '') + (nOc ? ' · ' + nOc + ' de Órdenes de Compra' : '');
     if (!f.length) { $('cc-list').innerHTML = '<div class="empty"><strong>Sin resultados</strong><span>Agrégalo con "＋ Nuevo CC".</span></div>'; return; }
     $('cc-list').innerHTML = '<table class="prov-table"><thead><tr><th>Centro de costos</th><th>Empresa</th><th></th></tr></thead><tbody>' +
-      f.map(function (x, i) { return '<tr><td>' + esc(x.cc) + (x.nuevo ? '<span class="cc-new">Agregado</span>' : '') + '</td><td class="cc-base">' + esc(x.e) + '</td><td class="r">' +
-        (x.nuevo ? '<button type="button" class="secondary cc-del" data-i="' + i + '">Quitar</button>' : '<span class="cc-base">Catálogo</span>') + '</td></tr>'; }).join('') + '</tbody></table>';
+      f.map(function (x, i) { return '<tr><td>' + esc(x.cc) + (x.nuevo ? '<span class="cc-new">Agregado</span>' : '') + (x.oc ? '<span class="cc-oc" title="Agregado en el panel de Órdenes de Compra">De Compras</span>' : '') + '</td><td class="cc-base">' + esc(x.e) + '</td><td class="r">' +
+        (x.nuevo ? '<button type="button" class="secondary cc-del" data-i="' + i + '">Quitar</button>' : x.oc ? '<span class="cc-base" title="Se quita desde el panel de Órdenes de Compra">Compras</span>' : '<span class="cc-base">Catálogo</span>') + '</td></tr>'; }).join('') + '</tbody></table>';
     $('cc-list').querySelectorAll('.cc-del').forEach(function (b) { b.addEventListener('click', function () {
       var x = f[+b.dataset.i]; if (!confirmDel(x)) return; b.disabled = true;
       api({ action: 'ccDel', empresa: x.e, cc: x.cc }).then(function (d) { if (!d || !d.ok) throw 0; setConn('ok', 'CC quitado: ' + x.cc); return loadCc(); })
@@ -889,7 +918,7 @@
     if (!emp) { ccMsg('Selecciona la empresa.', 'err'); return; }
     if (!/^[A-Z0-9][A-Z0-9.\-]{0,14}$/.test(clave)) { ccMsg('La clave del CC solo lleva números o letras (ej. 147).', 'err'); return; }
     if (!nom) { ccMsg('Escribe el nombre del centro de costos.', 'err'); return; }
-    var ya = (CC_BASE[emp] || []).concat(CC_EXTRA[emp] || []).filter(function (c) { return c.split(' - ')[0].trim().toUpperCase() === clave; })[0];
+    var ya = ccTodos(emp).filter(function (c) { return ccClave(c) === clave; })[0];
     if (ya) { ccMsg('Esa empresa ya tiene el CC ' + clave + ': ' + ya + '.', 'err'); return; }
     $('cc-save').disabled = true; ccMsg('Guardando…');
     api({ action: 'ccSave', empresa: emp, clave: clave, nombre: nom }).then(function (d) {
@@ -898,6 +927,104 @@
       return loadCc().then(function () { setConn('ok', 'CC agregado: ' + d.cc + ' (' + emp + '). Ya aparece en el formulario.'); });
     }).catch(function () { ccMsg('No se pudo conectar con el servidor.', 'err'); })
       .then(function () { $('cc-save').disabled = false; });
+  });
+  // ===== carga masiva de CC con Excel (mismo layout que Órdenes de Compra) =====
+  function cargarXLSX() {
+    return window.XLSX ? Promise.resolve() : new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+  }
+  var ccbFilas = [];
+  function normE(t) { return String(t == null ? '' : t).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function ccbErr(m) { $('ccb-err').textContent = m || ''; }
+  $('ccb-layout').addEventListener('click', function () {
+    var emps = CC_BASE ? Object.keys(CC_BASE) : [];
+    cargarXLSX().then(function () {
+      var wb = XLSX.utils.book_new();
+      var ws = XLSX.utils.aoa_to_sheet([['EMPRESA', 'CLAVE', 'NOMBRE DEL CENTRO DE COSTOS']]);
+      ws['!cols'] = [{ wch: 48 }, { wch: 12 }, { wch: 55 }];
+      XLSX.utils.book_append_sheet(wb, ws, 'CENTROS DE COSTO');
+      var we = XLSX.utils.aoa_to_sheet([['EMPRESAS VÁLIDAS (copia el nombre tal cual)']].concat(emps.map(function (e) { return [e]; })));
+      we['!cols'] = [{ wch: 55 }];
+      XLSX.utils.book_append_sheet(wb, we, 'EMPRESAS');
+      var wi = XLSX.utils.aoa_to_sheet([
+        ['CÓMO LLENAR EL LAYOUT'], [''],
+        ['1. Llena la hoja "CENTROS DE COSTO": una fila por cada centro de costos nuevo.'],
+        ['2. EMPRESA: copia el nombre exacto de la hoja "EMPRESAS".'],
+        ['3. CLAVE: solo números o letras, sin espacios (ej. 148 o 705-1).'],
+        ['4. NOMBRE DEL CENTRO DE COSTOS: el nombre sin la clave (ej. BODEGA LA PAZ).'],
+        ['5. No cambies los encabezados. Guarda el archivo y súbelo en el panel con "Subir Excel".'], [''],
+        ['Ejemplo:'], ['EMPRESA', 'CLAVE', 'NOMBRE DEL CENTRO DE COSTOS'], [emps[0] || 'GRUPO FIRME DE MEXICO', '148', 'BODEGA LA PAZ']
+      ]);
+      wi['!cols'] = [{ wch: 70 }, { wch: 12 }, { wch: 40 }];
+      XLSX.utils.book_append_sheet(wb, wi, 'INSTRUCCIONES');
+      XLSX.writeFile(wb, 'Layout_Centros_de_Costo.xlsx');
+    }).catch(function () { ccbErr('No se pudo generar el layout. Revisa tu conexión.'); });
+  });
+  $('ccb-file').addEventListener('change', function () {
+    var f = this.files[0]; this.value = ''; if (!f) return;
+    ccbErr(''); $('ccb-up-lbl').textContent = 'Leyendo…';
+    Promise.all([cargarXLSX(), f.arrayBuffer(), loadCc()]).then(function (r) {
+      if (!CC_BASE) throw new Error('No se pudo leer el catálogo de centros de costo.');
+      var wb = XLSX.read(r[1], { type: 'array' });
+      var hoja = wb.SheetNames.filter(function (n) { return normE(n) === 'CENTROS DE COSTO'; })[0] || wb.SheetNames[0];
+      var aoa = XLSX.utils.sheet_to_json(wb.Sheets[hoja], { header: 1, defval: '', raw: false });
+      var h = -1, ci = {};
+      for (var i = 0; i < Math.min(aoa.length, 10) && h < 0; i++) {
+        var fila = aoa[i].map(normE);
+        var e = fila.indexOf('EMPRESA'), c = fila.indexOf('CLAVE'), n = fila.findIndex(function (x) { return x.indexOf('NOMBRE') === 0; });
+        if (e >= 0 && c >= 0 && n >= 0) { h = i; ci = { e: e, c: c, n: n }; }
+      }
+      if (h < 0) throw new Error('No encontré los encabezados EMPRESA, CLAVE y NOMBRE. Usa el layout descargado.');
+      var empresas = Object.keys(CC_BASE), vistos = {};
+      ccbFilas = [];
+      aoa.slice(h + 1).forEach(function (row, k) {
+        var empTxt = String(row[ci.e] || '').trim(), clave = String(row[ci.c] || '').replace(/\s+/g, '').toUpperCase(), nom = String(row[ci.n] || '').replace(/\s+/g, ' ').trim().toUpperCase();
+        if (!empTxt && !clave && !nom) return;
+        var ne = normE(empTxt), emp = empresas.filter(function (x) { return normE(x) === ne; })[0];
+        if (!emp && ne) { var parc = empresas.filter(function (x) { return normE(x).indexOf(ne) >= 0; }); if (parc.length === 1) emp = parc[0]; }
+        if (nom.indexOf(clave + ' - ') === 0) nom = nom.slice(clave.length + 3).trim();
+        var err = '';
+        if (!emp) err = empTxt ? 'Empresa no reconocida' : 'Falta la empresa';
+        else if (!/^[A-Z0-9][A-Z0-9.\-]{0,14}$/.test(clave)) err = clave ? 'Clave no válida' : 'Falta la clave';
+        else if (!nom) err = 'Falta el nombre';
+        else {
+          var ya = ccTodos(emp).filter(function (cc) { return ccClave(cc) === clave; })[0];
+          if (ya) err = 'Ya existe: ' + ya;
+          else if (vistos[emp + '|' + clave]) err = 'Repetida en el Excel';
+        }
+        if (!err) vistos[emp + '|' + clave] = 1;
+        ccbFilas.push({ fila: h + 2 + k, empresa: emp || empTxt, clave: clave, nombre: nom, err: err });
+      });
+      if (!ccbFilas.length) throw new Error('El Excel no trae filas con centros de costo.');
+      ccbPintar();
+    }).catch(function (x) { ccbErr((x && x.message) || 'No se pudo leer el Excel.'); $('ccb-prev').hidden = true; })
+      .then(function () { $('ccb-up-lbl').textContent = '⬆ Subir Excel'; });
+  });
+  function ccbPintar() {
+    var ok = ccbFilas.filter(function (x) { return !x.err && !x.hecho; }).length, mal = ccbFilas.filter(function (x) { return x.err; }).length, hechos = ccbFilas.filter(function (x) { return x.hecho; }).length;
+    $('ccb-sum').textContent = ccbFilas.length + ' filas leídas · ' + ok + ' listas para cargar' + (mal ? ' · ' + mal + ' con error (no se cargan)' : '') + (hechos ? ' · ' + hechos + ' cargadas' : '');
+    $('ccb-list').innerHTML = ccbFilas.map(function (x) {
+      var est = x.hecho ? '<span class="ok-t">✓ Cargado</span>' : x.err ? '<span class="bad-t">✕ ' + esc(x.err) + '</span>' : '<span class="ok-t">Lista</span>';
+      return '<tr><td>' + x.fila + '</td><td>' + esc(x.empresa || '—') + '</td><td>' + esc((x.clave || '?') + ' - ' + (x.nombre || '?')) + '</td><td>' + est + '</td></tr>';
+    }).join('');
+    $('ccb-go').textContent = 'Cargar ' + ok + ' CC'; $('ccb-go').disabled = !ok;
+    $('ccb-prev').hidden = false;
+  }
+  $('ccb-cancel').addEventListener('click', function () { ccbFilas = []; $('ccb-prev').hidden = true; ccbErr(''); });
+  $('ccb-go').addEventListener('click', function () {
+    var pend = ccbFilas.filter(function (x) { return !x.err && !x.hecho; }); if (!pend.length) return;
+    var btn = this; btn.disabled = true; $('ccb-cancel').disabled = true; var n = 0;
+    pend.reduce(function (pr, x) {
+      return pr.then(function () {
+        btn.textContent = 'Cargando ' + (++n) + ' de ' + pend.length + '…';
+        return api({ action: 'ccSave', empresa: x.empresa, clave: x.clave, nombre: x.nombre })
+          .then(function (d) { if (d && d.ok) x.hecho = true; else x.err = (d && d.error) || 'No se pudo guardar'; })
+          .catch(function () { x.err = 'Sin conexión con el servidor'; });
+      });
+    }, Promise.resolve()).then(function () {
+      var hechos = pend.filter(function (x) { return x.hecho; }).length;
+      setConn('ok', hechos + ' CC cargados' + (hechos < pend.length ? ' · ' + (pend.length - hechos) + ' con error' : '') + '. Ya aparecen en el formulario.');
+      $('ccb-cancel').disabled = false; ccbPintar(); return loadCc();
+    });
   });
   function load() {
     loadSol();
