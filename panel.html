@@ -375,8 +375,11 @@
     <select id="f-com" aria-label="Filtrar por comentarios"><option value="">Con y sin comentarios</option><option value="con">Con comentarios</option><option value="sin">Sin comentarios</option></select>
     <input type="search" id="f-comq" placeholder="Buscar en comentarios…" aria-label="Buscar en comentarios">
     <select id="f-estado"><option value="">Todos los estados</option></select>
+    <select id="f-empresa" aria-label="Filtrar por empresa"><option value="">Todas las empresas</option></select>
     <select id="f-tipo"><option value="">Todos los tipos</option></select>
     <select id="f-cc"><option value="">Todos los centros de costos</option></select>
+    <select id="f-alerta" aria-label="Filtrar por alertas"><option value="">Sin filtro de alertas</option><option value="revision">Con alertas de revisión (sin XML, total distinto…)</option><option value="reembolsar">Pendiente de reembolsar al colaborador</option><option value="devolver">Por comprobar / devolver</option><option value="sincuenta">Reembolso sin cuenta bancaria</option><option value="corregidas">Corregidas y reenviadas</option></select>
+    <select id="f-rev" aria-label="Filtrar por quién revisó"><option value="">Revisó: todos</option></select>
     <select id="f-mes"><option value="">Todos los meses</option></select>
     <select id="f-semana" aria-label="Filtrar por semana"></select>
     <span class="spacer"></span>
@@ -653,7 +656,8 @@
     if (started) return; started = true;
     ESTADOS.forEach(function (e) { $('f-estado').add(new Option(e[1], e[0])); });
     TIPOS.forEach(function (t) { $('f-tipo').add(new Option(t.charAt(0) + t.slice(1).toLowerCase(), t)); });
-    ['q', 'f-comq', 'f-com', 'f-estado', 'f-tipo', 'f-cc', 'f-mes'].forEach(function (id) { $(id).addEventListener(id === 'q' || id === 'f-comq' ? 'input' : 'change', render); });
+    ['q', 'f-comq', 'f-com', 'f-estado', 'f-tipo', 'f-cc', 'f-mes', 'f-alerta', 'f-rev'].forEach(function (id) { $(id).addEventListener(id === 'q' || id === 'f-comq' ? 'input' : 'change', render); });
+    $('f-empresa').addEventListener('change', function () { refreshFilterOptions(); render(); });
     $('export-btn').addEventListener('click', exportXlsx);
     setData(items);
     loadSol();
@@ -1047,8 +1051,11 @@
       values.forEach(function (v) { sel.add(new Option(labelFn ? labelFn(v) : v, v)); });
       sel.value = values.indexOf(cur) >= 0 ? cur : '';
     }
-    var ccs = uniq(all.map(function (r) { return r.centroCostos; })).sort();
+    var empSel = $('f-empresa').value;
+    refill($('f-empresa'), uniq(['GRUPO FIRME DE MEXICO', 'CONTROL DE INGENIERIA Y SERVICIOS AÑADIDOS', 'CONSTRUCCIONES Y TERRACERIAS VANGUARDIA', 'COMERCIALIZADORA MUPO', 'INMOBILIARIA ATARDECER DE LA PAZ', 'PROYECTOS Y DESARROLLOS PUNTA CORTEZ', 'SANTA CRUZ FID'].concat(all.map(function (r) { return r.empresa; }))), 'Todas las empresas');
+    var ccs = uniq(all.filter(function (r) { return !empSel || r.empresa === empSel; }).map(function (r) { return r.centroCostos; })).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); });
     refill($('f-cc'), ccs, 'Todos los centros de costos');
+    refill($('f-rev'), uniq(all.map(function (r) { return String(r.actualizadoPor || ''); })).sort(), 'Revisó: todos', function (v) { return 'Revisó: ' + v; });
     PeriodoFiltro.update(all.map(fechaComp));
   }
   function uniq(a) { return a.filter(function (v, i) { return v && a.indexOf(v) === i; }); }
@@ -1136,8 +1143,18 @@
   function filtered() {
     var q = $('q').value.trim().toLowerCase();
     var est = $('f-estado').value, tipo = $('f-tipo').value, cc = $('f-cc').value, mes = $('f-mes').value;
-    var fcom = $('f-com').value, comq = norm($('f-comq').value);
+    var fcom = $('f-com').value, comq = norm($('f-comq').value), emp = $('f-empresa').value, al = $('f-alerta').value, rev = $('f-rev').value;
     return all.filter(function (r) {
+      if (emp && r.empresa !== emp) return false;
+      if (rev && String(r.actualizadoPor || '') !== rev) return false;
+      if (al) {
+        var d = num(r.diferencia), abierta = r.estado !== 'pagada' && r.estado !== 'rechazada';
+        if (al === 'revision' && !(r.items || []).some(function (i) { return lineIssues(r, i).length; })) return false;
+        if (al === 'reembolsar' && !(d < 0 && abierta)) return false;
+        if (al === 'devolver' && !(d > 0 && abierta)) return false;
+        if (al === 'sincuenta' && !(d < 0 && abierta && !String(r.clabe || '').trim() && !String(r.cuentaBancaria || '').trim() && !String(r.tarjeta || '').trim())) return false;
+        if (al === 'corregidas' && !/^Corregida y reenviada/.test(String(r.comentariosAdmin || ''))) return false;
+      }
       var com = String(r.comentariosAdmin || '').trim();
       if (fcom === 'con' && !com) return false;
       if (fcom === 'sin' && com) return false;
