@@ -250,7 +250,9 @@
   .toolbar .spacer { flex: 1 1 0; }
   /* Usuario CONSULTA: solo lectura */
   body.consulta .tab[data-v="prov"], body.consulta .tab[data-v="cc"], body.consulta #export-btn, body.consulta .sol-exp, body.consulta .sol-acts, body.consulta .sol-int, body.consulta .sol-links,
-  body.consulta .c-zip, body.consulta #d-zip, body.consulta #d-acts, body.consulta #d-save, body.consulta .acts-note, body.consulta #d-docs button { display: none !important; }
+  body.consulta .c-zip, body.consulta #d-zip, body.consulta #d-acts, body.consulta #d-save, body.consulta .acts-note, body.consulta #d-docs button,
+  body.consulta #d-del, body.consulta #d-folder, body.consulta #d-pdf, body.consulta #d-pdf-v, body.consulta #d-caratula, body.consulta #d-caratula-v, body.consulta .s-int-save { display: none !important; }
+  body.consulta select.estado:disabled { opacity: 1; color: inherit; cursor: default; -webkit-appearance: none; appearance: none; background-image: none; }
   body.consulta select.estado, body.consulta textarea, body.consulta .admin-box input { pointer-events: none; }
   body.consulta textarea { background: transparent; }
   .act { font: inherit; font-weight: 700; font-size: 13px; border-radius: 10px; padding: 10px 8px; cursor: pointer; border: 1px solid transparent; color: #fff; }
@@ -1267,6 +1269,14 @@
     var cls = issues ? 'warn' : 'ok';
     return '<span class="tag ' + cls + '">' + n + '/' + its.length + ' con XML' + (issues ? ' · ' + issues + ' alerta' + (issues > 1 ? 's' : '') : '') + '</span>';
   }
+  // Modo CONSULTA: bloquea cualquier control que cambie datos (aunque se use teclado o pantalla táctil)
+  function bloquearConsulta() {
+    if (!document.body.classList.contains('consulta')) return;
+    document.querySelectorAll('select.estado, textarea, .admin-box input, .s-int, .s-com').forEach(function (el) { if (!el.disabled) el.disabled = true; });
+  }
+  new MutationObserver(bloquearConsulta).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('change', function (e) { if (document.body.classList.contains('consulta') && e.target.closest && e.target.closest('select.estado')) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('click', function (e) { if (document.body.classList.contains('consulta') && e.target.closest && e.target.closest('.act, #d-del, #d-save, .s-int-save, .c-zip, #d-zip, #d-folder')) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   function estadoSelect(r) {
     return '<select class="estado" data-v="' + esc(r.estado) + '" aria-label="Estado">' + ESTADOS.map(function (e) { return '<option value="' + e[0] + '"' + (e[0] === r.estado ? ' selected' : '') + '>' + e[1] + '</option>'; }).join('') + '</select>';
   }
