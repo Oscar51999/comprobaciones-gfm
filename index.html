@@ -1521,16 +1521,16 @@
     doc.autoTable({ startY: y + 1, body: g.map(function (r) { return r.map(function (c, i) { return typeof c === 'object' ? c : (i % 2 === 0 ? { content: c, styles: lab } : String(c == null ? '' : c)); }); }), theme: 'grid', margin: { left: M, right: M },
       styles: { fontSize: 7.2, cellPadding: 1.2, lineColor: [180, 190, 205], lineWidth: 0.15, textColor: [29, 29, 27] },
       columnStyles: { 0: { cellWidth: 30 }, 2: { cellWidth: 30 }, 4: { cellWidth: 40 } } });
-    var head = [['#', 'OBRA', 'PROVEEDOR', 'FOLIO', 'F. EMISIÓN', 'TIPO', 'DESCRIPCIÓN DE INSUMOS', 'DESCRIPCIÓN', 'CANT.', 'P. UNIT.', 'SUBTOTAL', 'IVA', 'RET. ISR', 'RET. IVA', 'OTROS', 'TOTAL']];
-    var body = d.items.map(function (i) { return [i.linea, i.obra, i.proveedor + (i.rfc ? '\n' + i.rfc : ''), i.folioFactura || '—', fmtDate(i.fechaFactura), i.fiscal === 'FISCAL' ? 'Fiscal' : 'No fiscal', i.partida, i.descripcion, i.cantidad, money(i.precioUnitario), money(i.subtotal), money(i.iva), money(i.retIsr), money(i.retIva), money(i.otros), money(i.total)]; });
+    var head = [['#', 'OBRA', 'FRENTE', 'PROVEEDOR', 'FOLIO', 'F. EMISIÓN', 'TIPO', 'DESCRIPCIÓN DE INSUMOS', 'DESCRIPCIÓN', 'CANT.', 'P. UNIT.', 'SUBTOTAL', 'IVA', 'RET. ISR', 'RET. IVA', 'OTROS', 'TOTAL']];
+    var body = d.items.map(function (i) { return [i.linea, i.obra, i.frente || '—', i.proveedor + (i.rfc ? '\n' + i.rfc : ''), i.folioFactura || '—', fmtDate(i.fechaFactura), i.fiscal === 'FISCAL' ? 'Fiscal' : 'No fiscal', i.partida, i.descripcion, i.cantidad, money(i.precioUnitario), money(i.subtotal), money(i.iva), money(i.retIsr), money(i.retIva), money(i.otros), money(i.total)]; });
     var sum = function (k) { return money(d.items.reduce(function (a, i) { return a + num(i[k]); }, 0)); };
     doc.autoTable({ startY: doc.lastAutoTable.finalY + 3, head: head, body: body,
-      foot: [[{ content: 'TOTALES', colSpan: 10, styles: { halign: 'right' } }, sum('subtotal'), sum('iva'), sum('retIsr'), sum('retIva'), sum('otros'), money(d.montoComprobado)]],
+      foot: [[{ content: 'TOTALES', colSpan: 11, styles: { halign: 'right' } }, sum('subtotal'), sum('iva'), sum('retIsr'), sum('retIva'), sum('otros'), money(d.montoComprobado)]],
       theme: 'grid', margin: { left: M, right: M },
       styles: { fontSize: 6.3, cellPadding: 1, lineColor: [180, 190, 205], lineWidth: 0.15, textColor: [29, 29, 27], valign: 'top' },
       headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold', fontSize: 6.2, halign: 'center' },
       footStyles: { fillColor: [227, 234, 243], textColor: NAVY, fontStyle: 'bold', halign: 'right' },
-      columnStyles: { 0: { cellWidth: 5 }, 1: { cellWidth: 26 }, 2: { cellWidth: 26 }, 8: { halign: 'right', cellWidth: 8 }, 9: { halign: 'right' }, 10: { halign: 'right' }, 11: { halign: 'right' }, 12: { halign: 'right' }, 13: { halign: 'right' }, 14: { halign: 'right' }, 15: { halign: 'right', fontStyle: 'bold' } } });
+      columnStyles: { 0: { cellWidth: 5 }, 1: { cellWidth: 24 }, 2: { cellWidth: 16 }, 3: { cellWidth: 24 }, 9: { halign: 'right', cellWidth: 8 }, 10: { halign: 'right' }, 11: { halign: 'right' }, 12: { halign: 'right' }, 13: { halign: 'right' }, 14: { halign: 'right' }, 15: { halign: 'right' }, 16: { halign: 'right', fontStyle: 'bold' } } });
     var fy = doc.lastAutoTable.finalY + 5;
     var H = doc.internal.pageSize.getHeight();
     if (fy > H - 32) { doc.addPage(); fy = 20; }

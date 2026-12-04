@@ -251,7 +251,7 @@
   /* Usuario CONSULTA: solo lectura */
   body.consulta .tab[data-v="prov"], body.consulta .tab[data-v="cc"], body.consulta #export-btn, body.consulta .sol-exp, body.consulta .sol-acts, body.consulta .sol-int, body.consulta .sol-links,
   body.consulta .c-zip, body.consulta #d-zip, body.consulta #d-acts, body.consulta #d-save, body.consulta .acts-note, body.consulta #d-docs button,
-  body.consulta #d-del, body.consulta #d-folder, body.consulta #d-pdf, body.consulta #d-pdf-v, body.consulta #d-caratula, body.consulta #d-caratula-v, body.consulta .s-int-save { display: none !important; }
+  body.consulta #d-del, body.consulta #d-folder, body.consulta #d-pdf, body.consulta #d-pdf-v, body.consulta #d-caratula, body.consulta #d-caratula-v, body.consulta .s-int-save, body.consulta select.ei, body.consulta #f-ei { display: none !important; }
   body.consulta select.estado:disabled { opacity: 1; color: inherit; cursor: default; -webkit-appearance: none; appearance: none; background-image: none; }
   body.consulta select.estado, body.consulta textarea, body.consulta .admin-box input { pointer-events: none; }
   body.consulta textarea { background: transparent; }
@@ -391,6 +391,7 @@
     <select id="f-cc"><option value="">Todos los centros de costos</option></select>
     <select id="f-alerta" aria-label="Filtrar por alertas"><option value="">Sin filtro de alertas</option><option value="revision">Con alertas de revisión (sin XML, total distinto…)</option><option value="reembolsar">Pendiente de reembolsar al colaborador</option><option value="devolver">Por comprobar / devolver</option><option value="sincuenta">Reembolso sin cuenta bancaria</option><option value="corregidas">Corregidas y reenviadas</option></select>
     <select id="f-rev" aria-label="Filtrar por quién revisó"><option value="">Revisó: todos</option></select>
+    <select id="f-ei" aria-label="Filtrar por estatus interno"><option value="">Estatus interno: todos</option><option>EN PROCESO</option><option>COMPLETADA</option><option>CON DETALLES</option><option>ALTA DE PROVEEDOR</option><option value="SIN">Sin estatus</option></select>
     <select id="f-mes"><option value="">Todos los meses</option></select>
     <select id="f-semana" aria-label="Filtrar por semana"></select>
     <span class="spacer"></span>
@@ -674,7 +675,7 @@
     if (started) return; started = true;
     ESTADOS.forEach(function (e) { $('f-estado').add(new Option(e[1], e[0])); });
     TIPOS.forEach(function (t) { $('f-tipo').add(new Option(t.charAt(0) + t.slice(1).toLowerCase(), t)); });
-    ['q', 'f-comq', 'f-com', 'f-estado', 'f-tipo', 'f-cc', 'f-mes', 'f-alerta', 'f-rev'].forEach(function (id) { $(id).addEventListener(id === 'q' || id === 'f-comq' ? 'input' : 'change', render); });
+    ['q', 'f-comq', 'f-com', 'f-estado', 'f-tipo', 'f-cc', 'f-mes', 'f-alerta', 'f-rev', 'f-ei'].forEach(function (id) { $(id).addEventListener(id === 'q' || id === 'f-comq' ? 'input' : 'change', render); });
     $('f-empresa').addEventListener('change', function () { refreshFilterOptions(); render(); });
     $('export-btn').addEventListener('click', exportXlsx);
     setData(items);
@@ -1242,6 +1243,7 @@
       if (fcom === 'con' && !com) return false;
       if (fcom === 'sin' && com) return false;
       if (comq && norm(com).indexOf(comq) < 0) return false;
+      var fei = $('f-ei').value; if (fei && (fei === 'SIN' ? !!r.estatusInterno : r.estatusInterno !== fei)) return false;
       if (est && r.estado !== est) return false;
       if (tipo && r.tipoComprobacion !== tipo) return false;
       if (cc && r.centroCostos !== cc) return false;
@@ -1277,6 +1279,12 @@
   new MutationObserver(bloquearConsulta).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   document.addEventListener('change', function (e) { if (document.body.classList.contains('consulta') && e.target.closest && e.target.closest('select.estado')) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   document.addEventListener('click', function (e) { if (document.body.classList.contains('consulta') && e.target.closest && e.target.closest('.act, #d-del, #d-save, .s-int-save, .c-zip, #d-zip, #d-folder')) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  var ESTATUS_INT = ['EN PROCESO', 'COMPLETADA', 'CON DETALLES', 'ALTA DE PROVEEDOR'];
+  var EI_COLOR = { 'EN PROCESO': '#1D4ED8', 'COMPLETADA': '#15803D', 'CON DETALLES': '#B45309', 'ALTA DE PROVEEDOR': '#7C3AED' };
+  function eiSelect(r) {
+    var v = r.estatusInterno || '';
+    return '<select class="estado ei" title="Estatus interno (no se envía al colaborador)" aria-label="Estatus interno" style="color:' + (EI_COLOR[v] || 'var(--muted, #667)') + '"><option value="">— Sin estatus interno</option>' + ESTATUS_INT.map(function (e) { return '<option' + (e === v ? ' selected' : '') + '>' + e + '</option>'; }).join('') + '</select>';
+  }
   function estadoSelect(r) {
     return '<select class="estado" data-v="' + esc(r.estado) + '" aria-label="Estado">' + ESTADOS.map(function (e) { return '<option value="' + e[0] + '"' + (e[0] === r.estado ? ' selected' : '') + '>' + e[1] + '</option>'; }).join('') + '</select>';
   }
@@ -1297,8 +1305,13 @@
         '<div class="amts"><div class="amt"><div class="l">Solicitado</div><div class="n">' + money(r.montoSolicitado) + '</div></div>' +
         '<div class="amt"><div class="l">Comprobado · ' + (r.items || []).length + ' comp.</div><div class="n">' + money(r.montoComprobado) + '</div></div>' +
         '<div class="amt" data-tone="' + di.t + '"><div class="l">' + di.l + '</div><div class="n">' + money(Math.abs(num(r.diferencia))) + '</div></div></div>' +
-        '<div class="cmp-foot"><div class="cmp-foot-l">' + estadoSelect(r) + (r.carpetaUrl ? '<button type="button" class="secondary c-zip">⬇ Archivos (ZIP)</button>' : '') + '</div><span class="time">' + esc(fdatetime(r.receivedAt)) + '</span></div>';
-      var sel = card.querySelector('select.estado');
+        '<div class="cmp-foot"><div class="cmp-foot-l">' + estadoSelect(r) + eiSelect(r) + (r.carpetaUrl ? '<button type="button" class="secondary c-zip">⬇ Archivos (ZIP)</button>' : '') + '</div><span class="time">' + esc(fdatetime(r.receivedAt)) + '</span></div>';
+      var sel = card.querySelector('select.estado:not(.ei)');
+      var eis = card.querySelector('select.ei');
+      eis.addEventListener('change', function () {
+        var v = eis.value, prev = r.estatusInterno || ''; r.estatusInterno = v; eis.style.color = EI_COLOR[v] || '';
+        api({ action: 'update', id: r.folio, field: 'estatusInterno', value: v }).then(function (d) { if (!d || !d.ok) throw 0; }).catch(function () { r.estatusInterno = prev; eis.value = prev; setConn('err', 'No se guardó el estatus interno de ' + r.folio); });
+      });
       sel.addEventListener('change', function () { if (sel.value === 'rechazada' && !String(r.comentariosAdmin || '').trim()) { sel.value = r.estado; openDetail(r.folio); $('d-warn').textContent = 'Para rechazar, primero escribe el motivo aquí: se le envía al colaborador por correo.'; $('d-warn').hidden = false; $('d-coment').focus(); return; } setEstado(r, sel.value); });
       var cz = card.querySelector('.c-zip'); if (cz) cz.addEventListener('click', function () { descargar(r.folio, 'zip', cz); });
       card.addEventListener('click', function (ev) { if (ev.target.closest('select,button,a')) return; openDetail(r.folio); });
@@ -1416,19 +1429,32 @@
   function ver(folio, doc, btn) {
     var prev = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Abriendo…'; }
-    visorArgs = [folio, doc]; $('visor-t').textContent = 'Cargando…'; $('visor-c').innerHTML = '<span class="msg">Cargando archivo…</span>'; $('visor').hidden = false;
+    // PDF e imágenes se abren en otra pestaña; se abre aquí mismo (con el clic) para que el navegador no la bloquee
+    var tab = null; try { tab = window.open('', '_blank'); if (tab) tab.document.write('<title>Cargando…</title><p style="font:15px system-ui,sans-serif;padding:24px;color:#444">Cargando archivo…</p>'); } catch (e) { tab = null; }
+    visorArgs = [folio, doc];
+    if (!tab) { $('visor-t').textContent = 'Cargando…'; $('visor-c').innerHTML = '<span class="msg">Cargando archivo…</span>'; $('visor').hidden = false; }
     return api({ action: 'descargar', id: folio, doc: doc }).then(function (d) {
       if (!d || !d.ok) throw new Error((d && d.error) || 'sin respuesta');
       var bin = atob(d.data), bytes = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var mime = d.mime || 'application/octet-stream', C = $('visor-c'); $('visor-t').textContent = d.nombre || 'Archivo';
+      var mime = d.mime || 'application/octet-stream', C = $('visor-c');
+      if (tab && (/pdf/.test(mime) || /^image\//.test(mime))) {
+        var u = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        tab.location.href = u; setTimeout(function () { URL.revokeObjectURL(u); }, 120000);
+        return;
+      }
+      if (tab) { try { tab.close(); } catch (e) {} tab = null; $('visor').hidden = false; }
+      $('visor-t').textContent = d.nombre || 'Archivo';
       if (visorUrl) { URL.revokeObjectURL(visorUrl); visorUrl = null; }
       if (/xml|text/.test(mime) || /\.xml$/i.test(d.nombre || '')) { var pre = document.createElement('pre'); pre.textContent = new TextDecoder('utf-8').decode(bytes); C.innerHTML = ''; C.appendChild(pre); return; }
       visorUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
       if (/^image\//.test(mime)) C.innerHTML = '<img alt="" src="' + visorUrl + '">';
       else if (/pdf/.test(mime)) C.innerHTML = '<iframe title="Vista previa" src="' + visorUrl + '"></iframe>';
       else C.innerHTML = '<span class="msg">Este tipo de archivo no se puede ver aquí; usa ⬇ Descargar.</span>';
-    }).catch(function (e) { $('visor-c').innerHTML = '<span class="msg">No se pudo abrir el archivo: ' + esc(e && e.message || e) + '</span>'; })
-      .then(function () { if (btn) { btn.disabled = false; btn.textContent = prev; } });
+    }).catch(function (e) {
+      if (tab) { try { tab.close(); } catch (x) {} }
+      $('visor').hidden = false; $('visor-t').textContent = 'Archivo';
+      $('visor-c').innerHTML = '<span class="msg">No se pudo abrir el archivo: ' + esc(e && e.message || e) + '</span>';
+    }).then(function () { if (btn) { btn.disabled = false; btn.textContent = prev; } });
   }
   var docsFolio = null;
   function cargarDocs(folio) {
