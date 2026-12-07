@@ -505,6 +505,17 @@
   $('f-empresa').addEventListener('change', function () { fillCc(); fillObras(); });
   // CC agregados desde el panel de Comprobaciones y desde Órdenes de Compra (alta o layout)
   var OC_API = 'https://script.google.com/macros/s/AKfycbwZBvtbE9fwV-K5e-_vNSZETv1OfOUlzj5irMwm0mjRgyW-XOZLv3ia27uew-uCptkOVA/exec';
+  // Insumos agregados desde el panel de Órdenes de Compra (pestaña Insumos)
+  fetch(OC_API + '?action=insumosExtra').then(function (r) { return r.json(); }).then(function (d) {
+    var ex = (d && d.ok && d.items) || [], n = 0, cl = function (v) { return String(v).split(' - ')[0].trim().toUpperCase(); };
+    CAT.insumos = CAT.insumos || [];
+    ex.forEach(function (x) {
+      if (CAT.insumos.some(function (g) { return g.i.some(function (v) { return cl(v) === cl(x.i); }); })) return;
+      var g = CAT.insumos.filter(function (y) { return y.g === x.g; })[0]; if (!g) { g = { g: x.g, i: [] }; CAT.insumos.push(g); }
+      g.i.push(x.i); g.i.sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); }); n++;
+    });
+    if (n) items.forEach(function (it) { if (it.q('.f-partida')) filtrarInsumo(it); });
+  }).catch(function () {});
   if (APPS_SCRIPT_URL && APPS_SCRIPT_URL.indexOf('http') === 0) {
     var getEx = function (u) { return fetch(u + '?action=ccExtra').then(function (r) { return r.json(); }).then(function (d) { return (d && d.ok && d.items) || {}; }).catch(function () { return {}; }); };
     Promise.all([getEx(APPS_SCRIPT_URL), getEx(OC_API)]).then(function (res) {
