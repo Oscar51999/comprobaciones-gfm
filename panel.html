@@ -1281,14 +1281,6 @@
   document.addEventListener('click', function (e) { if (document.body.classList.contains('consulta') && e.target.closest && e.target.closest('.act, #d-del, #d-save, .s-int-save, .c-zip, #d-zip, #d-folder')) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   var ESTATUS_INT = ['EN PROCESO', 'COMPLETADA', 'CON DETALLES', 'ALTA DE PROVEEDOR'];
   var EI_COLOR = { 'EN PROCESO': '#1D4ED8', 'COMPLETADA': '#15803D', 'CON DETALLES': '#B45309', 'ALTA DE PROVEEDOR': '#7C3AED' };
-  // Autorización del jefe inmediato (liga por correo)
-  function jefeBadge(r) {
-    var d = String(r.jefeDecision || ''), c = String(r.jefeComentario || '');
-    if (/^autorizada/.test(d)) return '<span title="' + esc(d + (c ? ': ' + c : '')) + '" style="font-size:12px;font-weight:700;color:#15803D;background:#DCFCE7;border-radius:999px;padding:3px 9px;white-space:nowrap">✓ Jefe autorizó</span>';
-    if (/^rechazada/.test(d)) return '<span title="' + esc(d + (c ? ': ' + c : '')) + '" style="font-size:12px;font-weight:700;color:#B91C1C;background:#FEE2E2;border-radius:999px;padding:3px 9px;white-space:nowrap">✕ Jefe rechazó</span>';
-    if (r.correoAutoriza && ['rechazada', 'pagada'].indexOf(r.estado) < 0) return '<span title="Se envió la liga a ' + esc(r.correoAutoriza) + '" style="font-size:12px;font-weight:700;color:#B45309;background:#FEF3C7;border-radius:999px;padding:3px 9px;white-space:nowrap">⏳ Falta jefe</span>';
-    return '';
-  }
   function eiSelect(r) {
     var v = r.estatusInterno || '';
     return '<select class="estado ei" title="Estatus interno (no se envía al colaborador)" aria-label="Estatus interno" style="color:' + (EI_COLOR[v] || 'var(--muted, #667)') + '"><option value="">— Sin estatus interno</option>' + ESTATUS_INT.map(function (e) { return '<option' + (e === v ? ' selected' : '') + '>' + e + '</option>'; }).join('') + '</select>';
@@ -1313,7 +1305,7 @@
         '<div class="amts"><div class="amt"><div class="l">Solicitado</div><div class="n">' + money(r.montoSolicitado) + '</div></div>' +
         '<div class="amt"><div class="l">Comprobado · ' + (r.items || []).length + ' comp.</div><div class="n">' + money(r.montoComprobado) + '</div></div>' +
         '<div class="amt" data-tone="' + di.t + '"><div class="l">' + di.l + '</div><div class="n">' + money(Math.abs(num(r.diferencia))) + '</div></div></div>' +
-        '<div class="cmp-foot"><div class="cmp-foot-l">' + estadoSelect(r) + eiSelect(r) + jefeBadge(r) + (r.carpetaUrl ? '<button type="button" class="secondary c-zip">⬇ Archivos (ZIP)</button>' : '') + '</div><span class="time">' + esc(fdatetime(r.receivedAt)) + '</span></div>';
+        '<div class="cmp-foot"><div class="cmp-foot-l">' + estadoSelect(r) + eiSelect(r) + (r.carpetaUrl ? '<button type="button" class="secondary c-zip">⬇ Archivos (ZIP)</button>' : '') + '</div><span class="time">' + esc(fdatetime(r.receivedAt)) + '</span></div>';
       var sel = card.querySelector('select.estado:not(.ei)');
       var eis = card.querySelector('select.ei');
       eis.addEventListener('change', function () {

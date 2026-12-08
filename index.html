@@ -280,14 +280,6 @@
       </div>
       <div class="row2">
         <div class="field">
-          <label for="f-correo-aut">Correo del jefe que autoriza</label>
-          <input type="email" id="f-correo-aut" autocomplete="off" placeholder="jefe@firme.mx" required>
-          <div class="hint" style="font-size:12px;margin-top:4px">Le llega una liga para revisar tu comprobación con sus documentos y autorizarla.</div>
-        </div>
-        <div class="field"></div>
-      </div>
-      <div class="row2">
-        <div class="field">
           <label for="f-contacto">Correo de contacto</label>
           <input type="email" id="f-contacto" autocomplete="email" placeholder="tucorreo@firme.mx" required>
         </div>
@@ -1200,9 +1192,6 @@
   recalcTotals();
   loadBankMemory();
 
-  // Recordar en este navegador al jefe que autoriza (nombre y correo)
-  try { var JF = JSON.parse(localStorage.getItem('gfm_comp_jefe') || 'null'); if (JF) { if (!$('f-autoriza').value) $('f-autoriza').value = JF.n || ''; if (!$('f-correo-aut').value) $('f-correo-aut').value = JF.c || ''; } } catch (e) {}
-  ['f-autoriza', 'f-correo-aut'].forEach(function (id) { $(id).addEventListener('change', function () { try { localStorage.setItem('gfm_comp_jefe', JSON.stringify({ n: $('f-autoriza').value.trim(), c: $('f-correo-aut').value.trim() })); } catch (e) {} }); });
   // ====== validación y envío ======
   function mark(elm, bad) { elm.classList.toggle('invalid', !!bad); return !bad; }
   function validate() {
@@ -1211,8 +1200,6 @@
     chk($('f-solicitante'), !$('f-solicitante').value.trim());
     chk($('f-autoriza'), !$('f-autoriza').value.trim());
     chk($('f-contacto'), !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('f-contacto').value.trim()));
-    var cJefe = $('f-correo-aut').value.trim().toLowerCase();
-    chk($('f-correo-aut'), !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cJefe) || cJefe === $('f-contacto').value.trim().toLowerCase());
     chk($('f-empresa'), !$('f-empresa').value);
     chk($('f-cc'), !$('f-cc').value);
     chk($('f-fecha-sol'), !$('f-fecha-sol').value);
@@ -1269,7 +1256,6 @@
       empresa: $('f-empresa').value,
       solicitante: $('f-solicitante').value.trim(),
       autoriza: $('f-autoriza').value.trim(),
-      correoAutoriza: $('f-correo-aut').value.trim().toLowerCase(),
       contacto: $('f-contacto').value.trim(),
       noProveedor: $('f-noprov').value.trim(),
       centroCostos: $('f-cc').value,
@@ -1351,7 +1337,7 @@
     var b = $('edit-banner'); b.hidden = false;
     b.innerHTML = '<b>Esta comprobación fue rechazada por Finanzas.</b> Corrige lo necesario y reenvíala: conserva el folio <b>' + esc(c.folio) + '</b> y los archivos que ya subiste (puedes agregar archivos nuevos).' +
       (c.motivo ? '<span class="mot"><b>Motivo del rechazo:</b> ' + esc(c.motivo) + '</span>' : '');
-    $('f-solicitante').value = c.solicitante || ''; $('f-autoriza').value = c.autoriza || ''; $('f-correo-aut').value = c.correoAutoriza || $('f-correo-aut').value || ''; $('f-contacto').value = c.contacto || ''; $('f-noprov').value = c.noProveedor || '';
+    $('f-solicitante').value = c.solicitante || ''; $('f-autoriza').value = c.autoriza || ''; $('f-contacto').value = c.contacto || ''; $('f-noprov').value = c.noProveedor || '';
     if (c.empresa) { $('f-empresa').value = c.empresa; fillCc(); }
     setSel($('f-cc'), c.centroCostos);
     if (/^\d{4}-\d{2}-\d{2}$/.test(c.fechaSolicitud || '')) { $('f-fecha-sol').value = c.fechaSolicitud; updSemana(); }
@@ -1591,9 +1577,9 @@
 
   $('reset-link').addEventListener('click', function (e) {
     e.preventDefault();
-    var keep = { solicitante: $('f-solicitante').value, autoriza: $('f-autoriza').value, correoAut: $('f-correo-aut').value, contacto: $('f-contacto').value, empresa: $('f-empresa').value, cc: $('f-cc').value };
+    var keep = { solicitante: $('f-solicitante').value, autoriza: $('f-autoriza').value, contacto: $('f-contacto').value, empresa: $('f-empresa').value, cc: $('f-cc').value };
     form.reset(); items.forEach(function (it) { it.row.remove(); }); items = [];
-    $('f-solicitante').value = keep.solicitante; $('f-autoriza').value = keep.autoriza; $('f-correo-aut').value = keep.correoAut; $('f-contacto').value = keep.contacto; $('f-empresa').value = keep.empresa; $('f-cc').value = keep.cc;
+    $('f-solicitante').value = keep.solicitante; $('f-autoriza').value = keep.autoriza; $('f-contacto').value = keep.contacto; $('f-empresa').value = keep.empresa; $('f-cc').value = keep.cc;
     caratula = null; lastPdf = null; $('caratula-name').textContent = 'Toca o arrastra el archivo'; $('caratula-drop').classList.remove('has-file'); updClabe(); loadBankMemory();
     $('f-fecha-sol').value = todayISO(); updSemana(); addItem(); recalcTotals();
     $('confirm-badge').textContent = 'Comprobación enviada'; $('dl-pdf').hidden = false; $('pdf-status').hidden = false; $('reset-link').textContent = 'Enviar otra comprobación'; setSolStatus(''); solCargada = null;
